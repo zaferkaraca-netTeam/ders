@@ -514,14 +514,15 @@ model StudentSubject {
 }
 
 model Subject {
-  id            String        @id @default(cuid())
-  levelId       String
-  slug          String
-  sourceSlug    String?
-  sourceClassId String?
-  name          String
-  description   String?
-  status        ContentStatus @default(DRAFT)
+  id                        String        @id @default(cuid())
+  levelId                   String
+  slug                      String
+  sourceSlug                String?
+  sourceClassId             String?
+  name                      String
+  description               String?
+  questionGenerationEnabled Boolean       @default(false)
+  status                    ContentStatus @default(DRAFT)
 
   level              Level               @relation(fields: [levelId], references: [id], onDelete: Restrict)
   units              Unit[]

@@ -10,6 +10,7 @@ const NAV = [
   { href: "/admin/siniflar", label: "Sınıflar" },
   { href: "/admin/egitim-sistemleri", label: "Eğitim Sistemleri" },
   { href: "/admin/mufredat", label: "Müfredat" },
+  { href: "/admin/sorular", label: "Sorular" },
   { href: "/admin/mufredat/tymm", label: "MEB Eşitle" },
   { href: "/admin/talepler", label: "Talepler" },
   { href: "/admin/seviyeler", label: "Seviyeler" },
