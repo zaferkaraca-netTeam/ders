@@ -155,8 +155,11 @@ async function main() {
           const externalKey = outcome.externalKey || `${bundle.ders.slug}:${bundle.sinif.id}:${unitData.sourceId}:${outcome.code}`;
           const saved = await prisma.outcome.upsert({
             where: { externalKey },
-            update: { unitId: unit.id, code: outcome.code, description: outcome.description },
-            create: { externalKey, subjectId: subject.id, unitId: unit.id, code: outcome.code, description: outcome.description, status: "DRAFT" },
+            update: { unitId: unit.id, code: outcome.code, description: outcome.description, note: outcome.note || null },
+            create: { externalKey, subjectId: subject.id, unitId: unit.id, code: outcome.code, description: outcome.description, note: outcome.note || null, status: "DRAFT" },
+          });
+          await prisma.outcomeComponent.deleteMany({
+            where: { outcomeId: saved.id, letter: { notIn: outcome.processComponents.map((component) => component.letter) } },
           });
           for (let componentIndex = 0; componentIndex < outcome.processComponents.length; componentIndex += 1) {
             const component = outcome.processComponents[componentIndex];

@@ -1,0 +1,1 @@
+ALTER TABLE "Outcome" ADD COLUMN "note" TEXT;

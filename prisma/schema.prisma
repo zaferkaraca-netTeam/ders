@@ -588,6 +588,7 @@ model Outcome {
   code        String
   externalKey String?       @unique
   description String        @db.Text
+  note        String?       @db.Text
   status      ContentStatus @default(DRAFT)
 
   topic              Topic?              @relation(fields: [topicId], references: [id], onDelete: SetNull)

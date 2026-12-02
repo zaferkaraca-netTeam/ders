@@ -112,7 +112,8 @@ function parseRows(html: string) {
 function listItems(html: string): string[] {
   const items = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].map((match) => text(match[1])).filter(Boolean);
   if (items.length > 0) return items;
-  const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((match) => text(match[1])).filter(Boolean);
+  const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+    .flatMap((match) => splitOutcomeSegments(match[1]));
   if (paragraphs.length > 1) return paragraphs;
   const whole = text(html);
   return whole ? [whole] : [];
@@ -137,7 +138,7 @@ function skillCodeList(rows: { title: string; content: string }[]): string[] {
   return [...out];
 }
 
-type ProcessComponent = { letter: string; description: string; inferred?: boolean };
+type ProcessComponent = { letter: string; description: string; inferred?: boolean; syntax?: "delimited" | "single-letter-space" | "inferred" };
 type ParsedOutcome = {
   code: string;
   description: string;
@@ -171,19 +172,27 @@ function abbreviationFor(name: string, slug: string): string {
   return fallback || "X";
 }
 
+const TURKISH_LETTERS = "abcçdefgğhıijklmnoöprsştuüvyz";
+
+function nextLetter(letter: string): string {
+  const index = TURKISH_LETTERS.indexOf(letter);
+  return index >= 0 && index + 1 < TURKISH_LETTERS.length ? TURKISH_LETTERS[index + 1] : String.fromCodePoint(letter.codePointAt(0)! + 1);
+}
+
 function parseComponent(value: string, previous?: ProcessComponent): ProcessComponent | null {
   const s = value.replace(/\s+/g, " ").trim();
   if (!s) return null;
   let match = s.match(/^\(([a-zçğıöşü])\)\s*([\s\S]+)$/i);
-  if (match) return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim() };
-  match = s.match(/^([a-zçğıöşü])[\).\-]\s*([\s\S]+)$/i);
-  if (match) return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim() };
+  if (match) return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim(), syntax: "delimited" };
+  match = s.match(/^([a-zçğıöşü])[\)\.\-]\s*([\s\S]+)$/i);
+  if (match) return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim(), syntax: "delimited" };
   match = s.match(/^([a-zçğıöşü])\s+([A-ZÇĞİÖŞÜ][\s\S]+)$/);
-  if (match) return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim() };
+  if (match && previous && match[1].toLocaleLowerCase("tr-TR") === nextLetter(previous.letter)) {
+    return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim(), syntax: "single-letter-space" };
+  }
   const unmarked = s.match(/^\)\s*([\s\S]+)$/);
   if (unmarked && previous) {
-    const next = String.fromCodePoint(previous.letter.codePointAt(0)! + 1);
-    return { letter: next, description: unmarked[1].trim(), inferred: true };
+    return { letter: nextLetter(previous.letter), description: unmarked[1].trim(), inferred: true, syntax: "inferred" };
   }
   return null;
 }
@@ -200,7 +209,7 @@ function parseInlineComponents(value: string): { head: string; components: Proce
     const start = (match.index ?? 0) + match[0].length;
     const end = i + 1 < matches.length ? matches[i + 1].index : value.length;
     const description = value.slice(start, end).trim();
-    if (letter && description) components.push({ letter, description });
+    if (letter && description) components.push({ letter, description, syntax: "delimited" });
   }
   return { head, components };
 }
@@ -274,8 +283,44 @@ function addComponent(outcome: ParsedOutcome, component: ProcessComponent | null
   outcome.processComponents.push(component);
 }
 
+function hasComponentMarker(value: string): boolean {
+  return /(?:^|\s)(?:\([a-zçğıöşü]\)|[a-zçğıöşü][\).-])\s+/i.test(value);
+}
+
+function splitEmbeddedOutcomeCodes(value: string): string[] {
+  const marker = /(?:^|\s)(?:\([a-zçğıöşü]\)|[a-zçğıöşü][\).-])\s+/gi;
+  const firstMarker = marker.exec(value);
+  if (!firstMarker) return [value];
+  const code = /\b[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9]*(?:\.[A-ZÇĞİÖŞÜ0-9]+)+\.?\s+(?=[A-ZÇĞİÖŞÜ])/g;
+  const cuts: number[] = [];
+  for (const match of value.matchAll(code)) {
+    if ((match.index ?? 0) > (firstMarker.index ?? 0) + firstMarker[0].length) cuts.push(match.index ?? 0);
+  }
+  if (cuts.length === 0) return [value];
+  const parts: string[] = [];
+  let start = 0;
+  for (const cut of cuts) {
+    parts.push(value.slice(start, cut).trim());
+    start = cut;
+  }
+  parts.push(value.slice(start).trim());
+  return parts.filter(Boolean);
+}
+
+function splitOutcomeSegments(html: string): string[] {
+  const withBreaks = html.replace(/<br\s*\/?>/gi, "\n");
+  const marked = withBreaks.replace(/<strong[^>]*>([\s\S]*?)<\/strong>/gi, (match, inner, offset, whole) => {
+    const value = text(inner).trim();
+    const looksCode = /^[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9]*(?:[\s.][A-ZÇĞİÖŞÜ0-9]+)+([\s.].*)?$/.test(value);
+    const before = typeof offset === "number" ? text(whole.slice(0, offset)) : "";
+    return looksCode && hasComponentMarker(before) ? `\n${match}` : match;
+  });
+  return marked.split("\n").flatMap((segment) => splitEmbeddedOutcomeCodes(text(segment))).map((segment) => segment.trim()).filter(Boolean);
+}
+
 export function parseOutcomes(html: string, unparsed: string[], context: string, meta: ParseMeta): ParsedOutcome[] {
-  const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((match) => text(match[1])).filter(Boolean);
+  const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+    .flatMap((match) => splitOutcomeSegments(match[1]));
   const outcomes: ParsedOutcome[] = [];
   let current: ParsedOutcome | null = null;
   let generated = 0;
@@ -300,6 +345,7 @@ export function parseOutcomes(html: string, unparsed: string[], context: string,
       }
     }
     if (!code && isStructuralHeading(paragraph)) continue;
+    if (!code && /^[A-ZÇĞİÖŞÜ]$/.test(paragraph)) continue;
     if (!code && looksLikeOutcome(inline.head || paragraph)) {
       const nextComponent = paragraphs[index + 1] ? parseComponent(paragraphs[index + 1], current?.processComponents[current.processComponents.length - 1]) : null;
       if (components.length > 0 || nextComponent) {
