@@ -20,7 +20,8 @@ type Bundle = {
     sourceId: string;
     title: string;
     topics: string[];
-    outcomes: { code: string; description: string; processComponents: ProcessComponent[] }[];
+    outcomes: { code: string; description: string; processComponents: ProcessComponent[]; codeGenerated?: boolean; externalKey?: string; note?: string }[];
+    noOutcomeSection?: boolean;
     lessonHours: number | null;
     keyConcepts: string[];
     generalizations: string[];
@@ -103,11 +104,13 @@ async function main() {
       });
       for (let unitIndex = 0; unitIndex < bundle.units.length; unitIndex += 1) {
         const unitData = bundle.units[unitIndex];
+        const unitStatus = unitData.noOutcomeSection ? "ARCHIVED" : "DRAFT";
         const unit = await prisma.unit.upsert({
           where: { subjectId_sourceId: { subjectId: subject.id, sourceId: unitData.sourceId } },
           update: {
             title: unitData.title,
             order: unitIndex + 1,
+            ...(unitData.noOutcomeSection ? { status: "ARCHIVED" } : {}),
             lessonHours: unitData.lessonHours,
             keyConcepts: unitData.keyConcepts,
             generalizations: unitData.generalizations,
@@ -126,7 +129,7 @@ async function main() {
             skillCodes: unitData.skillCodes,
             evidenceTypes: unitData.evidenceTypes,
             sourceUrl: unitData.sourceUrl,
-            status: "DRAFT",
+            status: unitStatus,
           },
         });
 
@@ -149,7 +152,7 @@ async function main() {
 
         for (let outcomeIndex = 0; outcomeIndex < unitData.outcomes.length; outcomeIndex += 1) {
           const outcome = unitData.outcomes[outcomeIndex];
-          const externalKey = `${bundle.ders.slug}:${bundle.sinif.id}:${unitData.sourceId}:${outcome.code}`;
+          const externalKey = outcome.externalKey || `${bundle.ders.slug}:${bundle.sinif.id}:${unitData.sourceId}:${outcome.code}`;
           const saved = await prisma.outcome.upsert({
             where: { externalKey },
             update: { unitId: unit.id, code: outcome.code, description: outcome.description },

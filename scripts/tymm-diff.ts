@@ -16,7 +16,7 @@ type Bundle = {
     sourceId: string;
     title: string;
     topics: string[];
-    outcomes: { code: string; description: string; processComponents: { letter: string; description: string }[] }[];
+    outcomes: { code: string; description: string; processComponents: { letter: string; description: string }[]; codeGenerated?: boolean; externalKey?: string; note?: string }[];
     lessonHours: number | null;
     keyConcepts: string[];
     generalizations: string[];
@@ -109,7 +109,7 @@ async function main() {
       const seenOutcomeIds = new Set<string>();
       const expectedKeys = new Set<string>();
       for (const outcome of unitData.outcomes) {
-        const key = `${bundle.ders.slug}:${bundle.sinif.id}:${unitData.sourceId}:${outcome.code}`;
+        const key = outcome.externalKey || `${bundle.ders.slug}:${bundle.sinif.id}:${unitData.sourceId}:${outcome.code}`;
         expectedKeys.add(key);
         const existing = outcomesByKey.get(key);
         if (!existing) {

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const BASE = "https://tymm.meb.gov.tr";
 const OUT_DIR = path.resolve("data/tymm");
@@ -17,8 +18,6 @@ const KADEMELER: Record<string, { name: string; order: number }> = {
 };
 
 type Args = { kademe?: string; ders?: string; sinif?: string; yenile?: boolean };
-type ProcessComponent = { letter: string; description: string };
-type ParsedOutcome = { code: string; description: string; processComponents: ProcessComponent[] };
 
 function parseArgs(): Args {
   const args: Args = {};
@@ -138,29 +137,100 @@ function skillCodeList(rows: { title: string; content: string }[]): string[] {
   return [...out];
 }
 
-function parseOutcomeParagraph(paragraphHtml: string, unparsed: string[], context: string): ParsedOutcome | null {
-  const strong = paragraphHtml.match(/<strong[^>]*>([\s\S]*?)<\/strong>/i);
-  const strongText = strong ? text(strong[1]) : "";
-  const fullText = text(paragraphHtml);
-  if (!fullText) return null;
+type ProcessComponent = { letter: string; description: string; inferred?: boolean };
+type ParsedOutcome = {
+  code: string;
+  description: string;
+  processComponents: ProcessComponent[];
+  codeGenerated?: boolean;
+  externalKey?: string;
+  note?: string;
+};
 
-  const component = fullText.match(/^([a-zçğıöşü])\)\s*([\s\S]+)$/i);
-  if (component) return { code: `__component__${component[1].toLowerCase()}`, description: component[2].trim(), processComponents: [] };
+type ParseMeta = {
+  courseName: string;
+  courseSlug: string;
+  abbreviation: string;
+  classNumber: string;
+  themeOrder: number;
+  themeId: string;
+};
 
-  const glued = fullText.match(/^([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9]*(?:\.[A-ZÇĞİÖŞÜ0-9]+)*\.[A-ZÇĞİÖŞÜ]*[0-9]+\.?)\s*([\s\S]+)$/);
+function normalizeForHash(value: string): string {
+  return value.toLocaleLowerCase("tr-TR").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+function abbreviationFor(name: string, slug: string): string {
+  const words = name
+    .replace(/Dersi|Ders|ve/gi, " ")
+    .split(/\s+/)
+    .filter((word) => /^[A-Za-zÇĞİÖŞÜçğıöşü]/.test(word));
+  const letters = words.map((word) => word.replace(/^[^A-Za-zÇĞİÖŞÜçğıöşü]+/, "")[0]).join("").toLocaleUpperCase("tr-TR");
+  if (letters.length >= 2) return letters.slice(0, 4);
+  const fallback = slug.replace(/[^a-z0-9]+/gi, "").slice(0, 3).toLocaleUpperCase("tr-TR");
+  return fallback || "X";
+}
+
+function parseComponent(value: string, previous?: ProcessComponent): ProcessComponent | null {
+  const s = value.replace(/\s+/g, " ").trim();
+  if (!s) return null;
+  let match = s.match(/^\(([a-zçğıöşü])\)\s*([\s\S]+)$/i);
+  if (match) return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim() };
+  match = s.match(/^([a-zçğıöşü])[\).\-]\s*([\s\S]+)$/i);
+  if (match) return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim() };
+  match = s.match(/^([a-zçğıöşü])\s+([A-ZÇĞİÖŞÜ][\s\S]+)$/);
+  if (match) return { letter: match[1].toLocaleLowerCase("tr-TR"), description: match[2].trim() };
+  const unmarked = s.match(/^\)\s*([\s\S]+)$/);
+  if (unmarked && previous) {
+    const next = String.fromCodePoint(previous.letter.codePointAt(0)! + 1);
+    return { letter: next, description: unmarked[1].trim(), inferred: true };
+  }
+  return null;
+}
+
+function parseInlineComponents(value: string): { head: string; components: ProcessComponent[] } {
+  const marker = /(?:^|\s)(?:\(([a-zçğıöşü])\)|([a-zçğıöşü])[\).\-])\s+/gi;
+  const matches = [...value.matchAll(marker)];
+  if (matches.length === 0) return { head: value.trim(), components: [] };
+  const head = value.slice(0, matches[0].index).trim();
+  const components: ProcessComponent[] = [];
+  for (let i = 0; i < matches.length; i += 1) {
+    const match = matches[i];
+    const letter = (match[1] || match[2] || "").toLocaleLowerCase("tr-TR");
+    const start = (match.index ?? 0) + match[0].length;
+    const end = i + 1 < matches.length ? matches[i + 1].index : value.length;
+    const description = value.slice(start, end).trim();
+    if (letter && description) components.push({ letter, description });
+  }
+  return { head, components };
+}
+
+function parseOutcomeHead(value: string): { code?: string; description: string } {
+  const head = value.replace(/\s+/g, " ").trim();
+  if (!head) return { description: "" };
+  const glued = head.match(/^([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9]*(?:\.[A-ZÇĞİÖŞÜ0-9]+)*\.[A-ZÇĞİÖŞÜ]*[0-9]+\.?)\s*([\s\S]+)$/);
   if (glued) {
     let code = glued[1].replace(/[.\s]+$/, "");
-    if (/^[A-ZÇĞİÖŞÜ]{2,}$/.test(strongText) && !code.startsWith(`${strongText}.`)) code = `${strongText}.${code}`;
-    let gluedDescription = glued[2].trim();
-    const gluedSubCode = gluedDescription.match(/^([A-ZÇĞİÖŞÜ]{1,6})\.\s*(.*)$/);
-    if (gluedSubCode && !code.endsWith(`.${gluedSubCode[1]}`)) {
-      code = `${code}.${gluedSubCode[1]}`;
-      gluedDescription = gluedSubCode[2].trim();
+    let description = glued[2].trim();
+    const subCode = description.match(/^([A-ZÇĞİÖŞÜ]{1,6})\.\s*(.*)$/);
+    if (subCode) {
+      code = `${code}.${subCode[1]}`;
+      description = subCode[2].trim();
     }
-    return { code, description: gluedDescription, processComponents: [] };
+    return { code, description };
   }
-
-  const tokens = fullText.split(/\s+/).filter(Boolean);
+  const spaced = head.match(/^([A-ZÇĞİÖŞÜ]\s*[A-ZÇĞİÖŞÜ0-9]*(?:\s*\.[A-ZÇĞİÖŞÜ0-9]+)+\.?)\s+([\s\S]+)$/);
+  if (spaced) {
+    let code = spaced[1].replace(/\s+/g, "").replace(/[.\s]+$/, "");
+    let description = spaced[2].trim();
+    const subCode = description.match(/^([A-ZÇĞİÖŞÜ]{1,6})\.\s*(.*)$/);
+    if (subCode) {
+      code = `${code}.${subCode[1]}`;
+      description = subCode[2].trim();
+    }
+    return { code, description };
+  }
+  const tokens = head.split(/\s+/).filter(Boolean);
   let codeIndex = -1;
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
@@ -170,47 +240,122 @@ function parseOutcomeParagraph(paragraphHtml: string, unparsed: string[], contex
     codeIndex = i;
     break;
   }
-  if (codeIndex < 0) {
-    unparsed.push(`${context}: ${fullText.slice(0, 200)}`);
-    return null;
-  }
+  if (codeIndex < 0) return { description: head };
   let code = tokens[codeIndex].replace(/[.\s]+$/, "");
-  let descriptionStart = codeIndex + 1;
+  let start = codeIndex + 1;
   if (/^[A-ZÇĞİÖŞÜ]{2,}\.$/.test(tokens[codeIndex]) && codeIndex + 1 < tokens.length && /[.\d]/.test(tokens[codeIndex + 1])) {
     code = `${tokens[codeIndex].replace(/\.$/, "")}.${tokens[codeIndex + 1]}`.replace(/[.\s]+$/, "");
-    descriptionStart = codeIndex + 2;
+    start = codeIndex + 2;
   }
-  if (/^[A-ZÇĞİÖŞÜ]{2,}$/.test(strongText) && !code.startsWith(`${strongText}.`)) code = `${strongText}.${code}`;
-  let description = tokens.slice(descriptionStart).join(" ").trim();
+  let description = tokens.slice(start).join(" ").trim();
   const subCode = description.match(/^([A-ZÇĞİÖŞÜ]{1,6})\.\s*(.*)$/);
-  if (subCode && !code.endsWith(`.${subCode[1]}`)) {
+  if (subCode) {
     code = `${code}.${subCode[1]}`;
     description = subCode[2].trim();
   }
-  if (!code) {
-    unparsed.push(`${context}: ${fullText.slice(0, 200)}`);
-    return null;
-  }
-  return { code, description, processComponents: [] };
+  return { code, description };
 }
 
-function parseOutcomes(html: string, unparsed: string[], context: string): ParsedOutcome[] {
+function isStructuralHeading(value: string): boolean {
+  const s = value.replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR");
+  return /^(?:\d+\.\s*tema:\s*.*?:\s*)?(dinleme\s*\/\s*izleme|okuma|konuşma|yazma|metin tahlili.*|edebiyat atölyesi.*|matematik alanı:|hareket ve sağlık alanı:|sanat alanı:|türkçe alanı|fen alanı|sosyal alan)$/.test(s);
+}
+
+function looksLikeOutcome(value: string): boolean {
+  const s = value.trim();
+  if (!s) return false;
+  if (/(ebilme|abilme)[.!]?$/i.test(s)) return true;
+  if (/\b(können|can|students can|die schüler können)\b/i.test(s)) return true;
+  return false;
+}
+
+function addComponent(outcome: ParsedOutcome, component: ProcessComponent | null) {
+  if (!component) return;
+  outcome.processComponents.push(component);
+}
+
+export function parseOutcomes(html: string, unparsed: string[], context: string, meta: ParseMeta): ParsedOutcome[] {
+  const paragraphs = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((match) => text(match[1])).filter(Boolean);
   const outcomes: ParsedOutcome[] = [];
   let current: ParsedOutcome | null = null;
-  for (const paragraph of html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
-    const parsed = parseOutcomeParagraph(paragraph[1], unparsed, context);
-    if (!parsed) continue;
-    if (parsed.code.startsWith("__component__")) {
-      if (current) current.processComponents.push({ letter: parsed.code.replace("__component__", ""), description: parsed.description });
+  let generated = 0;
+  for (let index = 0; index < paragraphs.length; index += 1) {
+    const paragraph = paragraphs[index];
+    const inline = parseInlineComponents(paragraph);
+    const parsedHead = parseOutcomeHead(inline.head || paragraph);
+    let code = parsedHead.code;
+    const description = parsedHead.description || inline.head || paragraph;
+    const components = [...inline.components];
+    if (!inline.head && components.length > 0) {
+      if (current) for (const component of components) addComponent(current, component);
+      else unparsed.push(`${context}: ${paragraph.slice(0, 200)}`);
       continue;
     }
-    current = parsed;
-    outcomes.push(current);
+    if (!code && inline.components.length === 0) {
+      const component = parseComponent(paragraph, current?.processComponents[current.processComponents.length - 1]);
+      if (component) {
+        if (current) addComponent(current, component);
+        else unparsed.push(`${context}: ${paragraph.slice(0, 200)}`);
+        continue;
+      }
+    }
+    if (!code && isStructuralHeading(paragraph)) continue;
+    if (!code && looksLikeOutcome(inline.head || paragraph)) {
+      const nextComponent = paragraphs[index + 1] ? parseComponent(paragraphs[index + 1], current?.processComponents[current.processComponents.length - 1]) : null;
+      if (components.length > 0 || nextComponent) {
+        generated += 1;
+        code = `${meta.abbreviation}.${meta.classNumber}.${meta.themeOrder}.X${generated}`;
+        const normalizedDescription = normalizeForHash(description);
+        const hash = createHash("sha1").update(normalizedDescription).digest("hex");
+        const outcome: ParsedOutcome = {
+          code,
+          description,
+          processComponents: components,
+          codeGenerated: true,
+          externalKey: `${meta.courseSlug}:${meta.classNumber}:${meta.themeId}:${hash}`,
+        };
+        current = outcome;
+        outcomes.push(outcome);
+        continue;
+      }
+    }
+    if (!code) {
+      if (current) {
+        current.note = [current.note, paragraph].filter(Boolean).join("\n");
+      } else {
+        unparsed.push(`${context}: ${paragraph.slice(0, 200)}`);
+      }
+      continue;
+    }
+    const outcome: ParsedOutcome = {
+      code,
+      description,
+      processComponents: components,
+      ...(components.length > 0 ? {} : {}),
+    };
+    current = outcome;
+    outcomes.push(outcome);
   }
   return outcomes;
 }
 
-function parseUnit(html: string, sourceUrl: string, unparsed: string[]) {
+function dedupeOutcomes(outcomes: ParsedOutcome[]): { outcomes: ParsedOutcome[]; duplicates: number } {
+  const seen = new Set<string>();
+  const unique: ParsedOutcome[] = [];
+  let duplicates = 0;
+  for (const outcome of outcomes) {
+    const key = `${outcome.code}\u0000${outcome.description}`;
+    if (seen.has(key)) {
+      duplicates += 1;
+      continue;
+    }
+    seen.add(key);
+    unique.push(outcome);
+  }
+  return { outcomes: unique, duplicates };
+}
+
+export function parseUnit(html: string, sourceUrl: string, unparsed: string[], meta: ParseMeta) {
   const titleMatch = html.match(/<h1[^>]*class="[^"]*unite-detail__title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i)
     || html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   const introMatch = html.match(/<div[^>]*class="[^"]*unite-detail__intro[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
@@ -222,14 +367,17 @@ function parseUnit(html: string, sourceUrl: string, unparsed: string[]) {
   const evidenceRow = findRow("öğrenme kanıtları");
   const title = titleMatch ? text(titleMatch[1]) : "";
   const topics = frameworkRow ? listItems(frameworkRow.content) : [];
-  const outcomes = outcomesRow ? parseOutcomes(outcomesRow.content, unparsed, title) : [];
+  const parsed = outcomesRow ? parseOutcomes(outcomesRow.content, unparsed, title, meta) : [];
+  const deduped = dedupeOutcomes(parsed);
   const lessonHoursText = findRow("ders saati")?.content || "";
   const hours = Number.parseInt(text(lessonHoursText), 10);
   return {
     title,
     intro: introMatch ? text(introMatch[1]) : "",
     topics,
-    outcomes,
+    outcomes: deduped.outcomes,
+    noOutcomeSection: !outcomesRow,
+    sourceDuplicates: deduped.duplicates,
     lessonHours: Number.isFinite(hours) ? hours : null,
     keyConcepts: keyRow ? labeledList(keyRow.content, "Anahtar Kavramlar") : [],
     generalizations: keyRow ? labeledList(keyRow.content, "Genellemeler") : [],
@@ -270,6 +418,11 @@ async function main() {
     surecBilesenleri: 0,
     eksikSayfalar: [] as string[],
     ayrıştırılamayanlar: [] as string[],
+    kaynakTekrarlari: 0,
+    harfTahminleri: 0,
+    notlar: 0,
+    codeGenerated: 0,
+    noOutcomeSections: 0,
     finishedAt: null as string | null,
   };
   const kademeSlugs = args.kademe ? [args.kademe] : Object.keys(KADEMELER);
@@ -302,22 +455,35 @@ async function main() {
           const themes = parseThemes(classPage.body);
           const units = [];
           const missingThemes: string[] = [];
-          for (const theme of themes) {
+          const gradeMatch = classTitle.match(/(\d+)\.\s*S[ıi]n[ıi]f/i);
+          for (let themeIndex = 0; themeIndex < themes.length; themeIndex += 1) {
+            const theme = themes[themeIndex];
             summary.temalar += 1;
             const unitUrl = `${BASE}/${course.slug}/unite/${theme.id}`;
             try {
               const unitPage = await fetchPage(unitUrl, "html", Boolean(args.yenile));
-              const unit = parseUnit(unitPage.body, unitUrl, summary.ayrıştırılamayanlar);
+              const unit = parseUnit(unitPage.body, unitUrl, summary.ayrıştırılamayanlar, {
+                courseName: course.name,
+                courseSlug: course.slug,
+                abbreviation: abbreviationFor(course.name, course.slug),
+                classNumber: gradeMatch ? String(Number(gradeMatch[1])) : sinifId,
+                themeOrder: themeIndex + 1,
+                themeId: theme.id,
+              });
               units.push({ sourceId: theme.id, ...unit });
               summary.konular += unit.topics.length;
               summary.ogrenmeCiktilari += unit.outcomes.length;
               summary.surecBilesenleri += unit.outcomes.reduce((sum, outcome) => sum + outcome.processComponents.length, 0);
+              summary.kaynakTekrarlari += unit.sourceDuplicates;
+              summary.harfTahminleri += unit.outcomes.reduce((sum, outcome) => sum + outcome.processComponents.filter((component) => component.inferred).length, 0);
+              summary.notlar += unit.outcomes.filter((outcome) => outcome.note).length;
+              summary.codeGenerated += unit.outcomes.filter((outcome) => outcome.codeGenerated).length;
+              summary.noOutcomeSections += unit.noOutcomeSection ? 1 : 0;
             } catch {
               missingThemes.push(theme.id);
               summary.eksikSayfalar.push(unitUrl);
             }
           }
-          const gradeMatch = classTitle.match(/(\d+)\.\s*S[ıi]n[ıi]f/i);
           const output = {
             kademe: kademeSlug,
             kademeName: kademe.name,
@@ -352,7 +518,10 @@ async function main() {
   console.log(JSON.stringify(summary, null, 2));
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isMain) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
