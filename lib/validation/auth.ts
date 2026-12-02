@@ -1,0 +1,30 @@
+import { z } from "zod";
+
+export const registerSchema = z.object({
+  name: z.string().trim().min(2, "Adın en az 2 karakter olmalı.").max(60),
+  email: z.string().trim().toLowerCase().email("Geçerli bir e-posta yaz."),
+  password: z.string().min(8, "Şifre en az 8 karakter olmalı.").max(100),
+  guardianEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Veli e-postası geçerli olmalı.")
+    .optional()
+    .or(z.literal("")),
+  kvkk: z.literal("on", { message: "KVKK aydınlatma metnini onaylamalısın." }),
+});
+
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Geçerli bir e-posta yaz."),
+  password: z.string().min(1, "Şifreni yaz."),
+});
+
+export const onboardingSchema = z.object({
+  grade: z.coerce.number().int().min(1).max(12),
+  subjectIds: z.array(z.string().min(1)).min(1, "En az bir ders seç."),
+  agentName: z.string().trim().min(2, "Arkadaşının adı en az 2 karakter olmalı.").max(24),
+  agentAvatar: z.string().trim().min(1).max(8),
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type OnboardingInput = z.infer<typeof onboardingSchema>;

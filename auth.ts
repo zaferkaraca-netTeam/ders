@@ -1,0 +1,71 @@
+import NextAuth, { type NextAuthConfig } from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
+import { PrismaAdapter } from "@auth/prisma-adapter";
+import { compare } from "bcryptjs";
+import type { UserRole } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { loginSchema } from "@/lib/validation/auth";
+
+const providers: NextAuthConfig["providers"] = [
+  Credentials({
+    name: "E-posta ve şifre",
+    credentials: {
+      email: { label: "E-posta", type: "email" },
+      password: { label: "Şifre", type: "password" },
+    },
+    async authorize(credentials) {
+      const parsed = loginSchema.safeParse(credentials);
+      if (!parsed.success) return null;
+
+      const user = await prisma.user.findUnique({
+        where: { email: parsed.data.email },
+      });
+      if (!user?.passwordHash) return null;
+
+      const valid = await compare(parsed.data.password, user.passwordHash);
+      if (!valid) return null;
+
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      };
+    },
+  }),
+];
+
+if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  providers.push(
+    Google({
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    }),
+  );
+}
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  adapter: PrismaAdapter(prisma) as NextAuthConfig["adapter"],
+  providers,
+  session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
+  pages: { signIn: "/giris" },
+  trustHost: true,
+  secret: process.env.AUTH_SECRET,
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+        token.role = user.role;
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      if (session.user) {
+        session.user.id = (token.id as string) || token.sub || "";
+        session.user.role = (token.role as UserRole) || "STUDENT";
+      }
+      return session;
+    },
+  },
+});

@@ -1,0 +1,178 @@
+{
+  "grade": 5,
+  "slug": "matematik",
+  "name": "Matematik",
+  "description": "5. sınıf MEB matematik kazanımları; sayılar, kesirler, ondalık gösterim, geometri, ölçme ve veri.",
+  "units": [
+    {
+      "order": 1,
+      "title": "Doğal Sayılar ve İşlemler",
+      "topics": [
+        {
+          "order": 1,
+          "title": "Doğal Sayılar",
+          "outcomes": [
+            { "code": "M.5.1.1.1", "description": "Milyonlar basamağına kadar olan doğal sayıları okur ve yazar." },
+            { "code": "M.5.1.1.2", "description": "Doğal sayıların basamak değerlerini ve bölüklerini açıklar." }
+          ]
+        },
+        {
+          "order": 2,
+          "title": "Doğal Sayılarla İşlemler",
+          "outcomes": [
+            { "code": "M.5.1.2.1", "description": "Doğal sayılarla toplama ve çıkarma işlemlerini yapar." },
+            { "code": "M.5.1.2.2", "description": "Doğal sayılarla çarpma ve bölme işlemlerini yapar." }
+          ]
+        },
+        {
+          "order": 3,
+          "title": "Zihinden İşlemler ve Tahmin",
+          "outcomes": [
+            { "code": "M.5.1.3.1", "description": "Doğal sayılarla yapılan işlemlerde zihinden işlem ve tahmin stratejilerini kullanır." }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 2,
+      "title": "Kesirler",
+      "topics": [
+        {
+          "order": 1,
+          "title": "Kesirler",
+          "outcomes": [
+            { "code": "M.5.2.1.1", "description": "Birim kesirleri ve kesir çeşitlerini modellerle açıklar." },
+            { "code": "M.5.2.1.2", "description": "Kesirleri karşılaştırır ve sıralar." }
+          ]
+        },
+        {
+          "order": 2,
+          "title": "Kesirlerle İşlemler",
+          "outcomes": [
+            { "code": "M.5.2.2.1", "description": "Paydaları eşit kesirlerle toplama ve çıkarma işlemlerini yapar." },
+            { "code": "M.5.2.2.2", "description": "Kesirlerle çarpma ve bölme işlemlerini modellerle açıklar." }
+          ]
+        },
+        {
+          "order": 3,
+          "title": "Kesir Problemleri",
+          "outcomes": [
+            { "code": "M.5.2.3.1", "description": "Kesirlerle ilgili günlük yaşam problemlerini çözer." }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 3,
+      "title": "Ondalık Gösterim ve Yüzdeler",
+      "topics": [
+        {
+          "order": 1,
+          "title": "Ondalık Gösterim",
+          "outcomes": [
+            { "code": "M.5.3.1.1", "description": "Ondalık gösterimleri okur, yazar ve basamaklarını açıklar." },
+            { "code": "M.5.3.1.2", "description": "Ondalık gösterimleri karşılaştırır ve sıralar." }
+          ]
+        },
+        {
+          "order": 2,
+          "title": "Yüzdeler",
+          "outcomes": [
+            { "code": "M.5.3.2.1", "description": "Yüzde kavramını modellerle açıklar ve yüzde hesaplar." }
+          ]
+        },
+        {
+          "order": 3,
+          "title": "Yüzde Problemleri",
+          "outcomes": [
+            { "code": "M.5.3.3.1", "description": "Yüzde ile ilgili günlük yaşam problemlerini çözer." }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 4,
+      "title": "Geometri",
+      "topics": [
+        {
+          "order": 1,
+          "title": "Temel Geometrik Kavramlar",
+          "outcomes": [
+            { "code": "M.5.4.1.1", "description": "Nokta, doğru, doğru parçası, ışın ve açı kavramlarını açıklar." }
+          ]
+        },
+        {
+          "order": 2,
+          "title": "Üçgenler ve Dörtgenler",
+          "outcomes": [
+            { "code": "M.5.4.2.1", "description": "Üçgenleri kenar ve açı özelliklerine göre sınıflandırır." },
+            { "code": "M.5.4.2.2", "description": "Dörtgenleri kenar ve açı özelliklerine göre sınıflandırır." }
+          ]
+        },
+        {
+          "order": 3,
+          "title": "Alan Ölçme",
+          "outcomes": [
+            { "code": "M.5.4.3.1", "description": "Dikdörtgen ve karenin alanını hesaplar." }
+          ]
+        },
+        {
+          "order": 4,
+          "title": "Geometrik Cisimler",
+          "outcomes": [
+            { "code": "M.5.4.4.1", "description": "Dikdörtgenler prizması ve küpün yüzey, ayrıt ve köşe özelliklerini açıklar." }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 5,
+      "title": "Ölçme",
+      "topics": [
+        {
+          "order": 1,
+          "title": "Uzunluk Ölçme",
+          "outcomes": [
+            { "code": "M.5.5.1.1", "description": "Uzunluk ölçme birimleri arasındaki ilişkileri açıklar." },
+            { "code": "M.5.5.1.2", "description": "Uzunluk ölçüleriyle ilgili problemleri çözer." }
+          ]
+        },
+        {
+          "order": 2,
+          "title": "Zaman Ölçme",
+          "outcomes": [
+            { "code": "M.5.5.2.1", "description": "Zaman ölçme birimleri arasındaki ilişkileri kullanır." }
+          ]
+        },
+        {
+          "order": 3,
+          "title": "Çevre",
+          "outcomes": [
+            { "code": "M.5.5.3.1", "description": "Üçgen ve dörtgenlerin çevre uzunluklarını hesaplar." }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 6,
+      "title": "Veri",
+      "topics": [
+        {
+          "order": 1,
+          "title": "Veri Toplama ve Değerlendirme",
+          "outcomes": [
+            { "code": "M.5.6.1.1", "description": "Veri toplama sürecini ve veri türlerini açıklar." },
+            { "code": "M.5.6.1.2", "description": "Toplanan verileri düzenler ve yorumlar." }
+          ]
+        },
+        {
+          "order": 2,
+          "title": "Tablo ve Grafikler",
+          "outcomes": [
+            { "code": "M.5.6.2.1", "description": "Tablo ve grafiklerden elde ettiği verileri yorumlar." }
+          ]
+        }
+      ]
+    }
+  ]
+}

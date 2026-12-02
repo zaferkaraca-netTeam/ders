@@ -1,0 +1,480 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  GUARDIAN
+  ADMIN
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  FILL_BLANK
+  MATCHING
+  OPEN_ENDED
+}
+
+enum BloomLevel {
+  REMEMBER
+  UNDERSTAND
+  APPLY
+  ANALYZE
+  EVALUATE
+  CREATE
+}
+
+enum QuestionStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum QuestionSource {
+  SEED
+  GENERATED
+  UPLOADED
+}
+
+enum QuestionSetType {
+  CALISMA
+  TEKRAR
+  KONU_SONU
+  HATIRLAMA
+  YIL_SONU
+  YUKLENENDEN
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum UploadStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum MnemonicKind {
+  RHYME
+  ACRONYM
+  STORY
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+// ── Auth.js ────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  role          UserRole  @default(STUDENT)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+  profile  StudentProfile?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ── Öğrenci ve müfredat ────────────────────────────────────────────────────
+
+model StudentProfile {
+  id                       String    @id @default(cuid())
+  userId                   String    @unique
+  grade                    Int
+  agentName                String
+  agentAvatar              String
+  guardianEmail            String?
+  guardianConsentAt        DateTime?
+  guardianConsentTokenHash String?
+  kvkkAcceptedAt           DateTime?
+  onboardingCompleted      Boolean   @default(false)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjects     StudentSubject[]
+  notes        Note[]
+  mnemonics    Mnemonic[]
+  chatSessions ChatSession[]
+  questionSets QuestionSet[]
+  attempts     Attempt[]
+  masteries    OutcomeMastery[]
+  uploads      Upload[]
+  usageLogs    UsageLog[]
+
+  @@index([grade])
+}
+
+model StudentSubject {
+  profileId  String
+  subjectId  String
+  selectedAt DateTime @default(now())
+
+  profile StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  subject Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, subjectId])
+  @@index([subjectId])
+}
+
+model Subject {
+  id          String  @id @default(cuid())
+  grade       Int
+  slug        String
+  name        String
+  description String?
+  isActive    Boolean @default(true)
+
+  units              Unit[]
+  studentProfiles    StudentSubject[]
+  questionSets       QuestionSet[]
+  extractedQuestions ExtractedQuestion[]
+
+  @@unique([grade, slug])
+  @@index([grade, isActive])
+}
+
+model Unit {
+  id        String @id @default(cuid())
+  subjectId String
+  title     String
+  order     Int
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics  Topic[]
+
+  @@unique([subjectId, order])
+  @@index([subjectId])
+}
+
+model Topic {
+  id      String @id @default(cuid())
+  unitId  String
+  title   String
+  order   Int
+
+  unit               Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  outcomes           Outcome[]
+  notes              Note[]
+  mnemonics          Mnemonic[]
+  chatSessions       ChatSession[]
+  questionSets       QuestionSet[]
+  extractedQuestions ExtractedQuestion[]
+
+  @@unique([unitId, order])
+  @@index([unitId])
+}
+
+model Outcome {
+  id          String @id @default(cuid())
+  topicId     String
+  code        String @unique
+  description String @db.Text
+
+  topic              Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questions          Question[]
+  masteries          OutcomeMastery[]
+  extractedQuestions ExtractedQuestion[]
+
+  @@index([topicId])
+}
+
+// ── Öğrenci içerikleri ─────────────────────────────────────────────────────
+
+model Note {
+  id        String   @id @default(cuid())
+  profileId String
+  topicId   String?
+  title     String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  topic   Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([profileId, createdAt])
+  @@index([topicId])
+}
+
+model Mnemonic {
+  id        String       @id @default(cuid())
+  profileId String
+  topicId   String
+  kind      MnemonicKind
+  content   String       @db.Text
+  saved     Boolean      @default(false)
+  createdAt DateTime     @default(now())
+
+  profile StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  topic   Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, topicId])
+}
+
+// ── Soru bankası ve sınavlar ───────────────────────────────────────────────
+
+model Question {
+  id                  String         @id @default(cuid())
+  outcomeId           String
+  type                QuestionType
+  stem                String         @db.Text
+  options             Json?
+  correctAnswer       Json
+  solution            Json
+  hint                String?        @db.Text
+  difficulty          Int
+  bloom               BloomLevel
+  status              QuestionStatus @default(PENDING)
+  source              QuestionSource @default(GENERATED)
+  validationNotes     String?        @db.Text
+  validatedAt         DateTime?
+  extractedQuestionId String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  outcome           Outcome            @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  extractedQuestion ExtractedQuestion? @relation(fields: [extractedQuestionId], references: [id], onDelete: SetNull)
+  answers           Answer[]
+  setItems          QuestionSetItem[]
+
+  @@index([outcomeId, difficulty, type])
+  @@index([status])
+  @@index([extractedQuestionId])
+}
+
+model QuestionSet {
+  id        String          @id @default(cuid())
+  profileId String?
+  subjectId String
+  topicId   String?
+  type      QuestionSetType
+  title     String
+  createdAt DateTime        @default(now())
+
+  profile  StudentProfile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  subject  Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topic    Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  items    QuestionSetItem[]
+  attempts Attempt[]
+
+  @@index([profileId, type])
+  @@index([subjectId])
+  @@index([topicId])
+}
+
+model QuestionSetItem {
+  id         String @id @default(cuid())
+  setId      String
+  questionId String
+  order      Int
+
+  set      QuestionSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([setId, questionId])
+  @@index([setId, order])
+}
+
+model Attempt {
+  id              String        @id @default(cuid())
+  profileId       String
+  questionSetId   String?
+  status          AttemptStatus @default(IN_PROGRESS)
+  startedAt       DateTime      @default(now())
+  completedAt     DateTime?
+  score           Float?
+  maxScore        Float?
+  durationSeconds Int?
+
+  profile     StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  questionSet QuestionSet?   @relation(fields: [questionSetId], references: [id], onDelete: SetNull)
+  answers     Answer[]
+
+  @@index([profileId, completedAt])
+  @@index([questionSetId])
+}
+
+model Answer {
+  id         String   @id @default(cuid())
+  attemptId  String
+  questionId String
+  response   Json
+  isCorrect  Boolean?
+  score      Float?
+  feedback   String?  @db.Text
+  createdAt  DateTime @default(now())
+
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+}
+
+model OutcomeMastery {
+  id              String    @id @default(cuid())
+  profileId       String
+  outcomeId       String
+  mastery         Float     @default(0)
+  attempts        Int       @default(0)
+  correct         Int       @default(0)
+  lastPracticedAt DateTime?
+
+  profile StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  outcome Outcome        @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, outcomeId])
+  @@index([profileId, mastery])
+}
+
+// ── Yükleme ve çıkarma ─────────────────────────────────────────────────────
+
+model Upload {
+  id           String       @id @default(cuid())
+  profileId    String
+  originalName String
+  storedPath   String
+  mimeType     String
+  sizeBytes    Int
+  status       UploadStatus @default(PENDING)
+  error        String?      @db.Text
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  profile            StudentProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  extractedQuestions ExtractedQuestion[]
+
+  @@index([profileId, createdAt])
+}
+
+model ExtractedQuestion {
+  id           String         @id @default(cuid())
+  uploadId     String
+  rawText      String         @db.Text
+  subjectId    String?
+  topicId      String?
+  outcomeId    String?
+  questionType QuestionType?
+  difficulty   Int?
+  bloom        BloomLevel?
+  confidence   Float?
+  status       QuestionStatus @default(PENDING)
+  createdAt    DateTime       @default(now())
+
+  upload             Upload     @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  subject            Subject?   @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topic              Topic?     @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  outcome            Outcome?   @relation(fields: [outcomeId], references: [id], onDelete: SetNull)
+  generatedQuestions Question[]
+
+  @@index([uploadId])
+  @@index([outcomeId])
+}
+
+// ── Sohbet ve kullanım ─────────────────────────────────────────────────────
+
+model ChatSession {
+  id        String   @id @default(cuid())
+  profileId String
+  topicId   String?
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile  StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  topic    Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  messages ChatMessage[]
+
+  @@index([profileId, updatedAt])
+  @@index([topicId])
+}
+
+model ChatMessage {
+  id         String   @id @default(cuid())
+  sessionId  String
+  role       ChatRole
+  content    String   @db.Text
+  model      String?
+  tokenCount Int?
+  createdAt  DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
+
+model UsageLog {
+  id               String   @id @default(cuid())
+  profileId        String
+  kind             String
+  model            String?
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  cost             Decimal  @default(0) @db.Decimal(12, 6)
+  metadata         Json?
+  createdAt        DateTime @default(now())
+
+  profile StudentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@index([kind])
+}
