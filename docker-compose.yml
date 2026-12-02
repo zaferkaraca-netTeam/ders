@@ -27,12 +27,16 @@ services:
       AUTH_TRUST_HOST: "true"
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_NAME: ${ADMIN_NAME:-Sistem Yöneticisi}
+      STUDENT_SIGNUP_ENABLED: ${STUDENT_SIGNUP_ENABLED:-false}
       UPLOAD_DIR: /data/uploads
       MAX_UPLOAD_MB: "20"
     volumes:
       - uploads:/data/uploads
-    expose:
-      - "3000"
+    ports:
+      - "127.0.0.1:3010:3000"
 
   caddy:
     image: caddy:2-alpine
