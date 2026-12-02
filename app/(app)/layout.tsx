@@ -1,6 +1,8 @@
 import { requireStudentProfile } from "@/lib/student";
 import { AppHeader } from "@/components/layout/AppHeader";
 
+export const dynamic = "force-dynamic";
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireStudentProfile();
 

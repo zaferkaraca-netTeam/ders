@@ -7,6 +7,7 @@ type SubjectOption = {
   id: string;
   name: string;
   description: string | null;
+  level: string;
 };
 
 const AVATARS = ["🦊", "🐼", "🦉", "🐬", "🚀", "🌟"];
@@ -16,23 +17,32 @@ export function OnboardingForm({
   subjects,
   defaultName,
   defaultAvatar,
+  defaultLevel,
 }: {
   subjects: SubjectOption[];
   defaultName: string;
   defaultAvatar: string;
+  defaultLevel: string;
 }) {
   const [state, formAction, pending] = useActionState(completeOnboarding, initialState);
 
   return (
     <form action={formAction} className="space-y-6">
-      <input type="hidden" name="grade" value="5" />
-
       <section className="card p-5">
         <div className="mb-1 flex items-center gap-2">
           <span className="text-2xl" aria-hidden>🎓</span>
-          <h2 className="text-lg font-black">Sınıfın hazır</h2>
+          <h2 className="text-lg font-black">Hangi seviyede çalışıyorsun?</h2>
         </div>
-        <p className="text-sm muted">Şimdilik 5. sınıf içerikleri açık. Diğer sınıflar yakında eklenecek.</p>
+        <label className="label" htmlFor="level">Sınıf / sınav seviyesi</label>
+        <input
+          id="level"
+          name="level"
+          className="input"
+          placeholder="Örn. 5. sınıf, 9. sınıf, LGS, YKS-TYT"
+          defaultValue={defaultLevel}
+          maxLength={40}
+          required
+        />
       </section>
 
       <section className="card p-5">
@@ -44,6 +54,7 @@ export function OnboardingForm({
               <input type="checkbox" name="subjectIds" value={subject.id} defaultChecked className="mt-1 h-4 w-4" />
               <span>
                 <span className="block font-bold">{subject.name}</span>
+                <span className="block text-xs font-bold text-[var(--brand)]">{subject.level}</span>
                 {subject.description ? <span className="block text-sm muted">{subject.description}</span> : null}
               </span>
             </label>

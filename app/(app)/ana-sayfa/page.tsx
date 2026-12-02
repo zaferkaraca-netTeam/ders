@@ -13,7 +13,7 @@ export default async function HomePage() {
           Merhaba {session.user.name?.split(" ")[0] || "arkadaş"}! Ben {profile.agentName}.
         </h1>
         <p className="mt-2 max-w-2xl text-sm muted">
-          {profile.grade}. sınıf derslerinde birlikte çalışacağız. Önce bir ders seç, konuyu
+          {profile.level} seviyesinde derslerde birlikte çalışacağız. Önce bir ders seç, konuyu
           adım adım konuşalım; sonra sorularla pekiştirelim.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">

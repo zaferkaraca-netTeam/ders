@@ -1,10 +1,24 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { RegisterForm } from "@/components/auth/RegisterForm";
+import { studentSignupEnabled } from "@/lib/flags";
 
 export default async function RegisterPage() {
   const session = await auth();
-  if (session?.user) redirect("/karsilama");
+  if (session?.user) redirect("/");
+
+  if (!studentSignupEnabled()) {
+    return (
+      <div className="space-y-3">
+        <h2 className="text-xl font-black">Öğrenci kaydı kapalı</h2>
+        <p className="text-sm muted">
+          Öğrenci kayıtları yönetici tarafından henüz açılmadı. Öğretmen veya yönetici
+          hesabın varsa giriş yapabilirsin.
+        </p>
+        <a className="btn w-full" href="/giris">Girişe dön</a>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

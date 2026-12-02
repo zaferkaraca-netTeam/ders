@@ -24,6 +24,11 @@ export function RegisterForm() {
         <input id="password" name="password" type="password" className="input" autoComplete="new-password" required minLength={8} />
       </div>
       <div>
+        <label className="label" htmlFor="classCode">Sınıf kodu <span className="muted">(opsiyonel)</span></label>
+        <input id="classCode" name="classCode" className="input" placeholder="Örn. 5A-2K9F" maxLength={16} />
+        <p className="mt-1 text-xs muted">Kodla katılırsan öğretmenin akademik durumunu görebilir.</p>
+      </div>
+      <div>
         <label className="label" htmlFor="guardianEmail">Veli e-postası <span className="muted">(opsiyonel, onay için)</span></label>
         <input id="guardianEmail" name="guardianEmail" type="email" className="input" autoComplete="email" />
       </div>

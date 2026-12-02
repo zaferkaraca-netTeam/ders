@@ -1,73 +1,40 @@
 import { PrismaClient } from "@prisma/client";
-import curriculum from "./data/curriculum/grade5-matematik.json";
+import { hash } from "bcryptjs";
 
 const prisma = new PrismaClient();
 
 async function main() {
-  const subject = await prisma.subject.upsert({
-    where: { grade_slug: { grade: curriculum.grade, slug: curriculum.slug } },
+  const email = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || "";
+  const name = (process.env.ADMIN_NAME || "Sistem Yöneticisi").trim();
+
+  if (!email || !password) {
+    console.log("ADMIN_EMAIL veya ADMIN_PASSWORD yok; admin seed atlandı.");
+    return;
+  }
+
+  if (password.length < 8) {
+    throw new Error("ADMIN_PASSWORD en az 8 karakter olmalı.");
+  }
+
+  const admin = await prisma.user.upsert({
+    where: { email },
     update: {
-      name: curriculum.name,
-      description: curriculum.description,
+      name,
+      passwordHash: await hash(password, 12),
+      role: "ADMIN",
       isActive: true,
     },
     create: {
-      grade: curriculum.grade,
-      slug: curriculum.slug,
-      name: curriculum.name,
-      description: curriculum.description,
+      name,
+      email,
+      passwordHash: await hash(password, 12),
+      role: "ADMIN",
       isActive: true,
     },
   });
 
-  for (const unitData of curriculum.units) {
-    const unit = await prisma.unit.upsert({
-      where: {
-        subjectId_order: { subjectId: subject.id, order: unitData.order },
-      },
-      update: { title: unitData.title },
-      create: {
-        subjectId: subject.id,
-        title: unitData.title,
-        order: unitData.order,
-      },
-    });
-
-    for (const topicData of unitData.topics) {
-      const topic = await prisma.topic.upsert({
-        where: {
-          unitId_order: { unitId: unit.id, order: topicData.order },
-        },
-        update: { title: topicData.title },
-        create: {
-          unitId: unit.id,
-          title: topicData.title,
-          order: topicData.order,
-        },
-      });
-
-      for (const outcome of topicData.outcomes) {
-        await prisma.outcome.upsert({
-          where: { code: outcome.code },
-          update: {
-            topicId: topic.id,
-            description: outcome.description,
-          },
-          create: {
-            topicId: topic.id,
-            code: outcome.code,
-            description: outcome.description,
-          },
-        });
-      }
-    }
-  }
-
-  console.log(
-    `Seed tamam: ${curriculum.grade}. sınıf ${curriculum.name} — ` +
-      `${curriculum.units.length} ünite, ` +
-      `${curriculum.units.reduce((sum, unit) => sum + unit.topics.length, 0)} konu.`,
-  );
+  console.log(`Admin hazır: ${admin.email} (${admin.id})`);
 }
 
 main()

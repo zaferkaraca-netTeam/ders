@@ -5,7 +5,7 @@ import { googleAction } from "@/app/(auth)/actions";
 
 export default async function LoginPage() {
   const session = await auth();
-  if (session?.user) redirect("/karsilama");
+  if (session?.user) redirect("/");
 
   return (
     <div className="space-y-4">

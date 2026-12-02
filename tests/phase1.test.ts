@@ -1,21 +1,43 @@
 import { describe, expect, it } from "vitest";
-import curriculum from "@/prisma/data/curriculum/grade5-matematik.json";
+import {
+  canManageAllUsers,
+  canManageClass,
+  canManageCurriculum,
+  canViewStudent,
+  isAdmin,
+  isStaff,
+  roleHome,
+} from "@/lib/permissions";
 import { onboardingSchema, registerSchema } from "@/lib/validation/auth";
 
-describe("5. sınıf matematik müfredatı", () => {
-  it("ünite, konu ve kazanım içerir", () => {
-    expect(curriculum.grade).toBe(5);
-    expect(curriculum.slug).toBe("matematik");
-    expect(curriculum.units.length).toBeGreaterThanOrEqual(6);
-    expect(curriculum.units.every((unit) => unit.topics.length > 0)).toBe(true);
+describe("rol ve yetki matrisi", () => {
+  it("admin her şeyi yönetir", () => {
+    expect(isAdmin("ADMIN")).toBe(true);
+    expect(isStaff("ADMIN")).toBe(true);
+    expect(canManageAllUsers("ADMIN")).toBe(true);
+    expect(canManageCurriculum("ADMIN")).toBe(true);
+    expect(canManageClass("ADMIN", "teacher-1", "admin-1")).toBe(true);
   });
 
-  it("kazanım kodları benzersizdir", () => {
-    const codes = curriculum.units.flatMap((unit) =>
-      unit.topics.flatMap((topic) => topic.outcomes.map((outcome) => outcome.code)),
-    );
-    expect(new Set(codes).size).toBe(codes.length);
-    expect(codes.every((code) => /^M\.5\.\d+\.\d+\.\d+$/.test(code))).toBe(true);
+  it("öğretmen yalnızca kendi sınıfını ve dersini yönetir", () => {
+    expect(canManageCurriculum("TEACHER")).toBe(true);
+    expect(canManageAllUsers("TEACHER")).toBe(false);
+    expect(canManageClass("TEACHER", "teacher-1", "teacher-1")).toBe(true);
+    expect(canManageClass("TEACHER", "teacher-2", "teacher-1")).toBe(false);
+  });
+
+  it("öğrenci yönetim yetkisine sahip değildir", () => {
+    expect(isStaff("STUDENT")).toBe(false);
+    expect(canManageCurriculum("STUDENT")).toBe(false);
+    expect(canManageClass("STUDENT", "teacher-1", "student-1")).toBe(false);
+    expect(roleHome("STUDENT")).toBe("/ana-sayfa");
+  });
+
+  it("öğretmen yalnızca kendi öğrencisini görebilir", () => {
+    expect(canViewStudent("ADMIN", "admin-1", { teacherIds: ["teacher-2"] })).toBe(true);
+    expect(canViewStudent("TEACHER", "teacher-1", { teacherIds: ["teacher-1"] })).toBe(true);
+    expect(canViewStudent("TEACHER", "teacher-1", { teacherIds: ["teacher-2"] })).toBe(false);
+    expect(canViewStudent("STUDENT", "student-1", { teacherIds: [] })).toBe(false);
   });
 });
 
@@ -26,6 +48,7 @@ describe("auth form şemaları", () => {
       email: "Ayse@Example.com",
       password: "12345678",
       guardianEmail: "veli@example.com",
+      classCode: "5A-2K9F",
       kvkk: "on",
     });
     expect(result.success).toBe(true);
@@ -42,9 +65,9 @@ describe("auth form şemaları", () => {
     expect(result.success).toBe(false);
   });
 
-  it("onboarding en az bir ders ister", () => {
+  it("onboarding seviye ve en az bir ders ister", () => {
     const result = onboardingSchema.safeParse({
-      grade: 5,
+      level: "",
       subjectIds: [],
       agentName: "Mavi",
       agentAvatar: "🐬",

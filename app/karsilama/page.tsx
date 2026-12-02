@@ -1,22 +1,26 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { requireRole } from "@/lib/authz";
 import { prisma } from "@/lib/db";
+import { studentSignupEnabled } from "@/lib/flags";
 import { OnboardingForm } from "@/components/onboarding/OnboardingForm";
 
+export const dynamic = "force-dynamic";
+
 export default async function OnboardingPage() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/giris");
+  if (!studentSignupEnabled()) redirect("/kapali");
+
+  const { user } = await requireRole("STUDENT");
 
   const profile = await prisma.studentProfile.findUnique({
-    where: { userId: session.user.id },
+    where: { userId: user.id },
   });
 
   if (profile?.onboardingCompleted) redirect("/ana-sayfa");
 
   const subjects = await prisma.subject.findMany({
-    where: { grade: 5, isActive: true },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, description: true },
+    where: { isActive: true },
+    orderBy: [{ level: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, description: true, level: true },
   });
 
   return (
@@ -30,6 +34,7 @@ export default async function OnboardingPage() {
         subjects={subjects}
         defaultName={profile?.agentName || "Arkadaş"}
         defaultAvatar={profile?.agentAvatar || "🦊"}
+        defaultLevel={profile?.level === "Belirtilmedi" ? "" : profile?.level || ""}
       />
     </main>
   );

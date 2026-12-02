@@ -40,7 +40,7 @@ export default async function SubjectPage({
         <div>
           <Link className="text-sm font-bold text-[var(--brand)]" href="/dersler">← Dersler</Link>
           <h1 className="mt-1 text-2xl font-black">{subject.name}</h1>
-          <p className="text-sm muted">{subject.grade}. sınıf · MEB kazanımları</p>
+          <p className="text-sm muted">{subject.level} · MEB kazanımları</p>
         </div>
         <span className="text-4xl" aria-hidden>📘</span>
       </div>

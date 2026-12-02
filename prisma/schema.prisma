@@ -8,9 +8,9 @@ datasource db {
 }
 
 enum UserRole {
-  STUDENT
-  GUARDIAN
   ADMIN
+  TEACHER
+  STUDENT
 }
 
 enum QuestionType {
@@ -76,22 +76,90 @@ enum ChatRole {
   SYSTEM
 }
 
+// ── Roller, sınıflar ve denetim ────────────────────────────────────────────
+
+model Classroom {
+  id        String   @id @default(cuid())
+  teacherId String
+  name      String
+  level     String
+  joinCode  String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teacher     User         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+
+  @@index([teacherId, isActive])
+  @@index([level])
+}
+
+model Enrollment {
+  id               String   @id @default(cuid())
+  classroomId      String
+  studentProfileId String
+  joinedAt         DateTime @default(now())
+
+  classroom      Classroom      @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([classroomId, studentProfileId])
+  @@index([studentProfileId])
+}
+
+model TeacherSubject {
+  teacherId String
+  subjectId String
+  createdAt DateTime @default(now())
+
+  teacher User    @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([teacherId, subjectId])
+  @@index([subjectId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
 // ── Auth.js ────────────────────────────────────────────────────────────────
 
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String?   @unique
-  emailVerified DateTime?
-  image         String?
-  passwordHash  String?
-  role          UserRole  @default(STUDENT)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                String    @id @default(cuid())
+  name              String?
+  email             String?   @unique
+  emailVerified     DateTime?
+  image             String?
+  passwordHash      String?
+  role              UserRole  @default(STUDENT)
+  isActive          Boolean   @default(true)
+  teacherApprovedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  accounts Account[]
-  sessions Session[]
-  profile  StudentProfile?
+  accounts        Account[]
+  sessions        Session[]
+  profile         StudentProfile?
+  classrooms      Classroom[]
+  teacherSubjects TeacherSubject[]
+  auditLogs       AuditLog[]
 }
 
 model Account {
@@ -138,7 +206,7 @@ model VerificationToken {
 model StudentProfile {
   id                       String    @id @default(cuid())
   userId                   String    @unique
-  grade                    Int
+  level                    String
   agentName                String
   agentAvatar              String
   guardianEmail            String?
@@ -149,7 +217,7 @@ model StudentProfile {
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 
-  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   subjects     StudentSubject[]
   notes        Note[]
   mnemonics    Mnemonic[]
@@ -160,7 +228,9 @@ model StudentProfile {
   uploads      Upload[]
   usageLogs    UsageLog[]
 
-  @@index([grade])
+  enrollments Enrollment[]
+
+  @@index([level])
 }
 
 model StudentSubject {
@@ -177,7 +247,7 @@ model StudentSubject {
 
 model Subject {
   id          String  @id @default(cuid())
-  grade       Int
+  level       String
   slug        String
   name        String
   description String?
@@ -187,9 +257,10 @@ model Subject {
   studentProfiles    StudentSubject[]
   questionSets       QuestionSet[]
   extractedQuestions ExtractedQuestion[]
+  teacherSubjects    TeacherSubject[]
 
-  @@unique([grade, slug])
-  @@index([grade, isActive])
+  @@unique([level, slug])
+  @@index([level, isActive])
 }
 
 model Unit {
@@ -206,12 +277,12 @@ model Unit {
 }
 
 model Topic {
-  id      String @id @default(cuid())
-  unitId  String
-  title   String
-  order   Int
+  id     String @id @default(cuid())
+  unitId String
+  title  String
+  order  Int
 
-  unit               Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unit               Unit                @relation(fields: [unitId], references: [id], onDelete: Cascade)
   outcomes           Outcome[]
   notes              Note[]
   mnemonics          Mnemonic[]
@@ -229,7 +300,7 @@ model Outcome {
   code        String @unique
   description String @db.Text
 
-  topic              Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  topic              Topic               @relation(fields: [topicId], references: [id], onDelete: Cascade)
   questions          Question[]
   masteries          OutcomeMastery[]
   extractedQuestions ExtractedQuestion[]
@@ -310,9 +381,9 @@ model QuestionSet {
   title     String
   createdAt DateTime        @default(now())
 
-  profile  StudentProfile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  subject  Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  topic    Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  profile  StudentProfile?   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  subject  Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topic    Topic?            @relation(fields: [topicId], references: [id], onDelete: SetNull)
   items    QuestionSetItem[]
   attempts Attempt[]
 
@@ -400,7 +471,7 @@ model Upload {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  profile            StudentProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profile            StudentProfile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
   extractedQuestions ExtractedQuestion[]
 
   @@index([profileId, createdAt])

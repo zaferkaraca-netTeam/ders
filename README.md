@@ -1,21 +1,25 @@
 # Sınıf Arkadaşım
 
-`ders.zk.net.tr` için MEB kazanımlarına göre çalışan, öğrencinin sınıf seviyesine uygun yapay zekâ sınıf arkadaşı.
+`ders.zk.net.tr` için MEB kazanımlarına göre çalışan, öğrencinin seviyesine uygun yapay zekâ sınıf arkadaşı.
 
-## Durum: Faz 1
+## Durum: Faz 1 (rol ve yetki temeli)
 
 Tamamlananlar:
 
 - Next.js App Router + TypeScript + Tailwind iskeleti
-- PostgreSQL + Prisma şeması ve ilk migration
+- PostgreSQL + Prisma şeması, ilk migration ve rol/sınıf migration'ı
 - Auth.js (e-posta/şifre + opsiyonel Google)
-- Kayıt, giriş, KVKK/veli e-postası alanları
-- Karşılama akışı: sınıf, ders, ajan adı/avatarı
-- 5. sınıf Matematik seed'i: 6 ünite, 18 konu, 26 kazanım
-- Korumalı ana sayfa, ders ağacı, profil ve notlar ekranları
-- Docker Compose (app + PostgreSQL + Caddy) ve Caddyfile
+- `ADMIN | TEACHER | STUDENT` rolleri; sunucu tarafı `requireRole` / `requireStudentProfile` kontrolleri
+- `Classroom`, `Enrollment`, `TeacherSubject` ve `AuditLog` modelleri
+- İlk admin seed'i (`ADMIN_EMAIL`, `ADMIN_PASSWORD`)
+- Öğrenci kaydı varsayılan olarak kapalı: `STUDENT_SIGNUP_ENABLED=false`
+- Kayıt, giriş, KVKK/veli e-postası, opsiyonel sınıf kodu
+- Karşılama akışı: seviye, ders, ajan adı/avatar
+- Korumalı öğrenci ana sayfası, ders ağacı, profil ve notlar ekranları
+- Admin ve öğretmen için güvenli rol landing sayfaları
+- Docker Compose (app + PostgreSQL + Caddy), Dockerfile, Caddyfile
 
-Henüz yok: LLM/skills, sohbet, soru motoru, sınavlar, PDF/OCR, admin panel. Bunlar sıradaki fazlarda.
+Henüz yok: admin paneli, müfredat düzenleyici, LLM/skills, öğretmen paneli, soru motoru, sınavlar, PDF/OCR. Bunlar sıradaki fazlarda.
 
 ## Gereksinimler
 
@@ -27,8 +31,12 @@ Henüz yok: LLM/skills, sohbet, soru motoru, sınavlar, PDF/OCR, admin panel. Bu
 
 ```bash
 cp .env.example .env
-# AUTH_SECRET üret:
-openssl rand -base64 32
+# .env içine AUTH_SECRET ve ilk admin bilgilerini yaz:
+# ADMIN_EMAIL=admin@ornek.com
+# ADMIN_PASSWORD=guclu-bir-sifre
+# ADMIN_NAME=Sistem Yöneticisi
+# Öğrenci kaydını test etmek için STUDENT_SIGNUP_ENABLED=true yap.
+
 docker compose up -d db
 npm install
 npx prisma migrate deploy
@@ -36,15 +44,20 @@ npm run db:seed
 npm run dev
 ```
 
-`http://localhost:3000` adresini aç.
+`http://localhost:3000` adresini aç. Admin girişinden sonra admin/öğretmen yönlendirmesi rol ile yapılır.
 
 ## Ortam değişkenleri
 
 ```env
+POSTGRES_PASSWORD=sinif_dev_password
 DATABASE_URL=postgresql://sinif:sinif_dev_password@localhost:5432/sinif_arkadasim?schema=public
 AUTH_SECRET=...
 AUTH_URL=http://localhost:3000
 AUTH_TRUST_HOST=true
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+ADMIN_NAME=Sistem Yöneticisi
+STUDENT_SIGNUP_ENABLED=false
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 LLM_BASE_URL=https://api.deepseek.com
@@ -52,7 +65,7 @@ LLM_API_KEY=
 LLM_MODEL=deepseek-chat
 ```
 
-Google girişi yalnızca `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` doluysa görünür.
+Google girişi yalnızca `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` doluysa görünür. Öğrenci kaydı `STUDENT_SIGNUP_ENABLED=true` olana kadar kapalıdır.
 
 ## Test ve doğrulama
 
@@ -63,13 +76,13 @@ npm run lint
 npm run build
 ```
 
-Faz 1 testleri müfredat bütünlüğünü ve kayıt/karşılama şemalarını doğrular.
+Faz 1 testleri rol/yetki matrisini ve kayıt/karşılama şemalarını doğrular. Migration'lar geçici PostgreSQL üzerinde uygulanmış, admin seed'i doğrulanmıştır.
 
 ## Docker ile çalıştırma
 
 ```bash
 cp .env.example .env
-# .env içinde POSTGRES_PASSWORD, AUTH_SECRET ve AUTH_URL değerlerini doldur
+# POSTGRES_PASSWORD, AUTH_SECRET, AUTH_URL, ADMIN_EMAIL, ADMIN_PASSWORD doldur
 docker compose up -d --build
 ```
 
@@ -81,13 +94,14 @@ Uygulama `app:3000` üzerinde çalışır; Caddy `ders.zk.net.tr` için otomatik
 - PostgreSQL verisi `postgres_data`, yüklemeler `uploads` volume'unda tutulur.
 - Migration'lar container başlarken `prisma migrate deploy` ile uygulanır.
 - Üretimde `AUTH_URL=https://ders.zk.net.tr` kullanılmalı.
-- Dosya yükleme limiti faz 5'te eklenecek; şimdilik sadece `MAX_UPLOAD_MB=20` hazır.
+- Öğrenci kaydı varsayılan kapalıdır; Faz 2'de admin panelinden yönetilecek.
+- Müfredat seed edilmez; Faz 2'de admin panelinden girilir.
 
 ## Klasörler
 
 - `app/` — App Router sayfaları ve route handler'ları
 - `components/` — auth, onboarding, layout bileşenleri
-- `lib/` — db, auth yardımcıları, validation
-- `prisma/` — şema, migration, seed ve 5. sınıf Matematik verisi
-- `skills/` — faz 2'de eklenecek ajan becerileri
+- `lib/` — db, authz, permissions, audit, validation
+- `prisma/` — şema, migration'lar ve admin seed'i
+- `skills/` — Faz 3'te eklenecek ajan becerileri
 - `tests/` — Vitest testleri

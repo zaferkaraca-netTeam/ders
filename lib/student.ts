@@ -1,17 +1,22 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { requireRole } from "@/lib/authz";
+import { studentSignupEnabled } from "@/lib/flags";
 
 export async function requireStudentProfile() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/giris");
+  if (!studentSignupEnabled()) redirect("/kapali");
+
+  const { session, user } = await requireRole("STUDENT");
 
   const profile = await prisma.studentProfile.findUnique({
-    where: { userId: session.user.id },
+    where: { userId: user.id },
     include: {
       subjects: {
         include: { subject: true },
         orderBy: { subject: { name: "asc" } },
+      },
+      enrollments: {
+        include: { classroom: true },
       },
     },
   });

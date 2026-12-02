@@ -21,7 +21,7 @@ const providers: NextAuthConfig["providers"] = [
       const user = await prisma.user.findUnique({
         where: { email: parsed.data.email },
       });
-      if (!user?.passwordHash) return null;
+      if (!user?.passwordHash || !user.isActive) return null;
 
       const valid = await compare(parsed.data.password, user.passwordHash);
       if (!valid) return null;

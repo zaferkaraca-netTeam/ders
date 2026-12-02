@@ -17,7 +17,7 @@ export default async function ProfilePage() {
           </div>
           <div>
             <h2 className="text-lg font-black">{profile.agentName}</h2>
-            <p className="text-sm muted">Sınıf arkadaşın · {profile.grade}. sınıf</p>
+            <p className="text-sm muted">Sınıf arkadaşın · {profile.level}</p>
           </div>
         </div>
       </section>
@@ -33,7 +33,7 @@ export default async function ProfilePage() {
         </div>
         <div className="flex items-center justify-between p-4">
           <span className="text-sm muted">Sınıf</span>
-          <span className="font-bold">{profile.grade}</span>
+          <span className="font-bold">{profile.level}</span>
         </div>
         <div className="flex items-center justify-between p-4">
           <span className="text-sm muted">Veli e-postası</span>
