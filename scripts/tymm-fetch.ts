@@ -197,6 +197,29 @@ function parseComponent(value: string, previous?: ProcessComponent): ProcessComp
   return null;
 }
 
+function splitEmbeddedComponents(component: ProcessComponent): ProcessComponent[] {
+  const parts: ProcessComponent[] = [];
+  let current = component;
+  for (let guard = 0; guard < 20; guard += 1) {
+    const expected = nextLetter(current.letter);
+    const match = current.description.match(new RegExp(`[.!?]\\s*${expected}\\)\\s+`));
+    if (!match || match.index == null) break;
+    const cut = match.index + match[0].length;
+    const before = current.description.slice(0, match.index + 1).trim();
+    const after = current.description.slice(cut).trim();
+    if (!before || !after) break;
+    parts.push({ ...current, description: before });
+    current = { letter: expected, description: after, syntax: "delimited" };
+  }
+  parts.push(current);
+  return parts;
+}
+
+function addComponent(outcome: ParsedOutcome, component: ProcessComponent | null) {
+  if (!component) return;
+  for (const part of splitEmbeddedComponents(component)) outcome.processComponents.push(part);
+}
+
 function parseInlineComponents(value: string): { head: string; components: ProcessComponent[] } {
   const marker = /(?:^|\s)(?:\(([a-zçğıöşü])\)|([a-zçğıöşü])[\)\.\-])\s+/gi;
   const matches = [...value.matchAll(marker)];
@@ -283,11 +306,6 @@ function looksLikeOutcome(value: string): boolean {
   if (/(ebilme|abilme)[.!]?$/i.test(s)) return true;
   if (/\b(können|can|students can|die schüler können)\b/i.test(s)) return true;
   return false;
-}
-
-function addComponent(outcome: ParsedOutcome, component: ProcessComponent | null) {
-  if (!component) return;
-  outcome.processComponents.push(component);
 }
 
 function hasComponentMarker(value: string): boolean {
