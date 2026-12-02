@@ -214,11 +214,11 @@ export async function createOutcome(formData: FormData) {
   const code = text(formData, "code");
   const description = text(formData, "description");
   if (!topicId || !code || !description) back("Kazanım kodu ve açıklaması zorunlu.", true);
-  const topic = await prisma.topic.findUnique({ where: { id: topicId }, select: { unit: { select: { subjectId: true } } } });
+  const topic = await prisma.topic.findUnique({ where: { id: topicId }, select: { unitId: true, unit: { select: { subjectId: true } } } });
   if (!topic) back("Konu bulunamadı.", true);
   try {
     const outcome = await prisma.outcome.create({
-      data: { topicId, subjectId: topic.unit.subjectId, code, description, status: status(formData) },
+      data: { topicId, unitId: topic.unitId, subjectId: topic.unit.subjectId, code, description, status: status(formData) },
     });
     await writeAudit({ actorId: actor, action: "admin.curriculum.outcome.create", entityType: "Outcome", entityId: outcome.id, after: { code } });
   } catch {

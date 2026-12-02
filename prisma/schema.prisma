@@ -181,6 +181,42 @@ model CurriculumRequest {
   @@index([profileId])
 }
 
+enum TymmJobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+model TymmSyncJob {
+  id         String        @id @default(cuid())
+  status     TymmJobStatus @default(PENDING)
+  total      Int           @default(0)
+  processed  Int           @default(0)
+  message    String?       @db.Text
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+}
+
+model OutcomeTopic {
+  id         String   @id @default(cuid())
+  outcomeId  String
+  topicId    String
+  confidence Float    @default(0)
+  source     String   @default("OTOMATIK")
+  review     String   @default("NEEDS_REVIEW")
+  createdAt  DateTime @default(now())
+
+  outcome Outcome @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  topic   Topic   @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([outcomeId, topicId])
+  @@index([topicId, review])
+  @@index([confidence])
+}
+
 // ── Veli ve raporlar ───────────────────────────────────────────────────────
 
 model Guardian {
@@ -488,8 +524,9 @@ model Unit {
   order     Int
   status    ContentStatus @default(DRAFT)
 
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  topics  Topic[]
+  subject  Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics   Topic[]
+  outcomes Outcome[]
 
   @@unique([subjectId, order])
   @@index([subjectId])
@@ -509,6 +546,7 @@ model Topic {
 
   unit               Unit                @relation(fields: [unitId], references: [id], onDelete: Cascade)
   outcomes           Outcome[]
+  outcomeTopics      OutcomeTopic[]
   notes              Note[]
   mnemonics          Mnemonic[]
   chatSessions       ChatSession[]
@@ -521,20 +559,25 @@ model Topic {
 
 model Outcome {
   id          String        @id @default(cuid())
-  topicId     String
+  topicId     String?
+  unitId      String?
   subjectId   String
   code        String
+  externalKey String?       @unique
   description String        @db.Text
   status      ContentStatus @default(DRAFT)
 
-  topic              Topic               @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  topic              Topic?              @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  unit               Unit?               @relation(fields: [unitId], references: [id], onDelete: Cascade)
   subject            Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  outcomeTopics      OutcomeTopic[]
   questions          Question[]
   masteries          OutcomeMastery[]
   extractedQuestions ExtractedQuestion[]
 
-  @@unique([subjectId, code])
+  @@index([subjectId, unitId, code])
   @@index([topicId])
+  @@index([unitId])
   @@index([subjectId])
 }
 

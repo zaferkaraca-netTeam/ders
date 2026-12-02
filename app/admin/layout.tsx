@@ -10,6 +10,7 @@ const NAV = [
   { href: "/admin/siniflar", label: "Sınıflar" },
   { href: "/admin/egitim-sistemleri", label: "Eğitim Sistemleri" },
   { href: "/admin/mufredat", label: "Müfredat" },
+  { href: "/admin/mufredat/tymm", label: "MEB Eşitle" },
   { href: "/admin/talepler", label: "Talepler" },
   { href: "/admin/seviyeler", label: "Seviyeler" },
   { href: "/admin/kayitlar", label: "Kayıtlar" },
@@ -36,9 +37,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
         <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-3 pb-2 text-sm font-bold">
           {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="whitespace-nowrap rounded-lg px-3 py-2 hover:bg-indigo-50 hover:text-[var(--brand)]">
+            <a key={item.href} href={item.href} className="whitespace-nowrap rounded-lg px-3 py-2 hover:bg-indigo-50 hover:text-[var(--brand)]">
               {item.label}
-            </Link>
+            </a>
           ))}
         </nav>
       </header>

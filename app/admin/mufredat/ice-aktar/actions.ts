@@ -89,8 +89,8 @@ async function preview(bundle: ImportBundle, systemId: string): Promise<ImportCo
           continue;
         }
         for (const outcome of topicData.outcomes) {
-          const existing = await prisma.outcome.findUnique({
-            where: { subjectId_code: { subjectId: subject.id, code: outcome.code } },
+          const existing = await prisma.outcome.findFirst({
+            where: { subjectId: subject.id, unitId: unit.id, code: outcome.code },
             select: { id: true },
           });
           if (existing) counts.outcomes.updated += 1; else counts.outcomes.added += 1;
@@ -144,11 +144,12 @@ export async function importCurriculumAction(formData: FormData) {
             create: { unitId: unit.id, title: topicData.title, order: topicData.order, status: "DRAFT" },
           });
           for (const outcome of topicData.outcomes) {
-            await tx.outcome.upsert({
-              where: { subjectId_code: { subjectId: subject.id, code: outcome.code } },
-              update: { topicId: topic.id, description: outcome.description },
-              create: { topicId: topic.id, subjectId: subject.id, code: outcome.code, description: outcome.description, status: "DRAFT" },
-            });
+            const existing = await tx.outcome.findFirst({ where: { subjectId: subject.id, unitId: unit.id, code: outcome.code }, select: { id: true } });
+            if (existing) {
+              await tx.outcome.update({ where: { id: existing.id }, data: { topicId: topic.id, description: outcome.description } });
+            } else {
+              await tx.outcome.create({ data: { topicId: topic.id, unitId: unit.id, subjectId: subject.id, code: outcome.code, description: outcome.description, status: "DRAFT" } });
+            }
           }
         }
       }

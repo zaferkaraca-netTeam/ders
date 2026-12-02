@@ -44,6 +44,7 @@ services:
       MAX_UPLOAD_MB: "20"
     volumes:
       - uploads:/data/uploads
+      - ./data/tymm:/app/data/tymm:ro
     ports:
       - "127.0.0.1:3010:3000"
 
