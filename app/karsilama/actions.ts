@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/authz";
 import { prisma } from "@/lib/db";
 import { getStudentSignupEnabled } from "@/lib/flags";
 import { sendGuardianConsentForStudent } from "@/lib/guardian";
+import { normalizeEmail } from "@/lib/email-utils";
 import { getRequestIp } from "@/lib/request-ip";
 import { publishedSubjectWhere } from "@/lib/curriculum";
 import { createToken, hashToken } from "@/lib/tokens";
@@ -62,12 +63,18 @@ export async function completeOnboarding(
     return { error: "Veli onayı bekleniyor." };
   }
 
-  const needsGuardian = !existing;
+  const needsGuardian = !existing || existing.guardians.length === 0;
+  const normalizedStudentEmail = normalizeEmail(user.email || "");
+  const normalizedGuardianEmail = normalizeEmail(parsed.data.guardianEmail || "");
   if (needsGuardian) {
     if (parsed.data.kvkk !== "on" || !parsed.data.guardianName || !parsed.data.guardianRelation || !parsed.data.guardianEmail) {
       return { error: "Veli bilgisi ve KVKK onayı zorunlu." };
     }
+    if (normalizedGuardianEmail === normalizedStudentEmail) {
+      return { error: "Veli e-postası öğrencinin kendi e-postası olamaz." };
+    }
   }
+  const guardianUsage = needsGuardian ? await prisma.guardian.count({ where: { normalizedEmail: normalizedGuardianEmail } }) : 0;
 
   const consentToken = needsGuardian ? createToken() : null;
   const subscriptionToken = needsGuardian ? createToken() : null;
@@ -82,6 +89,21 @@ export async function completeOnboarding(
             agentName: parsed.data.agentName,
             agentAvatar: parsed.data.agentAvatar,
             onboardingCompleted: true,
+            adminApprovalStatus: guardianUsage >= 5 ? "PENDING" : "NOT_REQUIRED",
+            ...(needsGuardian ? {
+              guardians: {
+                create: {
+                  fullName: parsed.data.guardianName!,
+                  relation: parsed.data.guardianRelation as GuardianRelation,
+                  email: parsed.data.guardianEmail!,
+                  normalizedEmail: normalizedGuardianEmail,
+                  phone: parsed.data.guardianPhone || null,
+                  consentTokenHash: hashToken(consentToken!),
+                  consentTokenExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+                  subscriptionTokenHash: hashToken(subscriptionToken!),
+                },
+              },
+            } : {}),
           },
         })
       : await tx.studentProfile.create({
@@ -92,12 +114,14 @@ export async function completeOnboarding(
             agentName: parsed.data.agentName,
             agentAvatar: parsed.data.agentAvatar,
             kvkkAcceptedAt: new Date(),
+            adminApprovalStatus: guardianUsage >= 5 ? "PENDING" : "NOT_REQUIRED",
             onboardingCompleted: true,
             guardians: {
               create: {
                 fullName: parsed.data.guardianName!,
                 relation: parsed.data.guardianRelation as GuardianRelation,
                 email: parsed.data.guardianEmail!,
+                normalizedEmail: normalizedGuardianEmail,
                 phone: parsed.data.guardianPhone || null,
                 consentTokenHash: hashToken(consentToken!),
                 consentTokenExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),

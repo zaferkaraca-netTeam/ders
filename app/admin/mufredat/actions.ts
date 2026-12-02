@@ -81,8 +81,18 @@ export async function updateSubject(formData: FormData) {
 export async function deleteSubject(formData: FormData) {
   const actor = await actorId();
   const id = text(formData, "id");
-  const before = await prisma.subject.findUnique({ where: { id }, select: { name: true, levelId: true } });
+  const before = await prisma.subject.findUnique({ where: { id }, select: { name: true, levelId: true, status: true } });
   if (!before) back("Ders bulunamadı.", true);
+  if (before.status !== "DRAFT") back("Yayınlanmış veya arşivlenmiş ders silinemez; yalnızca arşivlenebilir.", true);
+  const [studentLinks, sets, notes, mnemonics, chats, questions] = await Promise.all([
+    prisma.studentSubject.count({ where: { subjectId: id } }),
+    prisma.questionSet.count({ where: { subjectId: id } }),
+    prisma.note.count({ where: { topic: { unit: { subjectId: id } } } }),
+    prisma.mnemonic.count({ where: { topic: { unit: { subjectId: id } } } }),
+    prisma.chatSession.count({ where: { topic: { unit: { subjectId: id } } } }),
+    prisma.question.count({ where: { outcome: { topic: { unit: { subjectId: id } } } } }),
+  ]);
+  if (studentLinks + sets + notes + mnemonics + chats + questions > 0) back("Öğrenci verisi veya içerik bağlı olduğu için ders silinemez.", true);
   await prisma.subject.delete({ where: { id } });
   await writeAudit({ actorId: actor, action: "admin.curriculum.subject.delete", entityType: "Subject", entityId: id, before });
   revalidatePath("/admin/mufredat");
@@ -119,8 +129,17 @@ export async function updateUnit(formData: FormData) {
 export async function deleteUnit(formData: FormData) {
   const actor = await actorId();
   const id = text(formData, "id");
-  const before = await prisma.unit.findUnique({ where: { id }, select: { title: true } });
+  const before = await prisma.unit.findUnique({ where: { id }, select: { title: true, status: true } });
   if (!before) back("Ünite bulunamadı.", true);
+  if (before.status !== "DRAFT") back("Yayınlanmış ünite silinemez; yalnızca arşivlenebilir.", true);
+  const [sets, notes, mnemonics, chats, questions] = await Promise.all([
+    prisma.questionSet.count({ where: { topic: { unitId: id } } }),
+    prisma.note.count({ where: { topic: { unitId: id } } }),
+    prisma.mnemonic.count({ where: { topic: { unitId: id } } }),
+    prisma.chatSession.count({ where: { topic: { unitId: id } } }),
+    prisma.question.count({ where: { outcome: { topic: { unitId: id } } } }),
+  ]);
+  if (sets + notes + mnemonics + chats + questions > 0) back("Öğrenci verisi veya içerik bağlı olduğu için ünite silinemez.", true);
   await prisma.unit.delete({ where: { id } });
   await writeAudit({ actorId: actor, action: "admin.curriculum.unit.delete", entityType: "Unit", entityId: id, before });
   revalidatePath("/admin/mufredat");
@@ -172,8 +191,17 @@ export async function updateTopic(formData: FormData) {
 export async function deleteTopic(formData: FormData) {
   const actor = await actorId();
   const id = text(formData, "id");
-  const before = await prisma.topic.findUnique({ where: { id }, select: { title: true } });
+  const before = await prisma.topic.findUnique({ where: { id }, select: { title: true, status: true } });
   if (!before) back("Konu bulunamadı.", true);
+  if (before.status !== "DRAFT") back("Yayınlanmış konu silinemez; yalnızca arşivlenebilir.", true);
+  const [sets, notes, mnemonics, chats, questions] = await Promise.all([
+    prisma.questionSet.count({ where: { topicId: id } }),
+    prisma.note.count({ where: { topicId: id } }),
+    prisma.mnemonic.count({ where: { topicId: id } }),
+    prisma.chatSession.count({ where: { topicId: id } }),
+    prisma.question.count({ where: { outcome: { topicId: id } } }),
+  ]);
+  if (sets + notes + mnemonics + chats + questions > 0) back("Öğrenci verisi veya içerik bağlı olduğu için konu silinemez.", true);
   await prisma.topic.delete({ where: { id } });
   await writeAudit({ actorId: actor, action: "admin.curriculum.topic.delete", entityType: "Topic", entityId: id, before });
   revalidatePath("/admin/mufredat");
@@ -186,9 +214,11 @@ export async function createOutcome(formData: FormData) {
   const code = text(formData, "code");
   const description = text(formData, "description");
   if (!topicId || !code || !description) back("Kazanım kodu ve açıklaması zorunlu.", true);
+  const topic = await prisma.topic.findUnique({ where: { id: topicId }, select: { unit: { select: { subjectId: true } } } });
+  if (!topic) back("Konu bulunamadı.", true);
   try {
     const outcome = await prisma.outcome.create({
-      data: { topicId, code, description, status: status(formData) },
+      data: { topicId, subjectId: topic.unit.subjectId, code, description, status: status(formData) },
     });
     await writeAudit({ actorId: actor, action: "admin.curriculum.outcome.create", entityType: "Outcome", entityId: outcome.id, after: { code } });
   } catch {
@@ -215,8 +245,15 @@ export async function updateOutcome(formData: FormData) {
 export async function deleteOutcome(formData: FormData) {
   const actor = await actorId();
   const id = text(formData, "id");
-  const before = await prisma.outcome.findUnique({ where: { id }, select: { code: true } });
+  const before = await prisma.outcome.findUnique({ where: { id }, select: { code: true, status: true } });
   if (!before) back("Kazanım bulunamadı.", true);
+  if (before.status !== "DRAFT") back("Yayınlanmış kazanım silinemez; yalnızca arşivlenebilir.", true);
+  const [questions, masteries, extracted] = await Promise.all([
+    prisma.question.count({ where: { outcomeId: id } }),
+    prisma.outcomeMastery.count({ where: { outcomeId: id } }),
+    prisma.extractedQuestion.count({ where: { outcomeId: id } }),
+  ]);
+  if (questions + masteries + extracted > 0) back("Soru/öğrenci verisi bağlı olduğu için kazanım silinemez.", true);
   await prisma.outcome.delete({ where: { id } });
   await writeAudit({ actorId: actor, action: "admin.curriculum.outcome.delete", entityType: "Outcome", entityId: id, before });
   revalidatePath("/admin/mufredat");

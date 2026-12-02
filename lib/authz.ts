@@ -10,7 +10,7 @@ export async function requireRole(...roles: UserRole[]) {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, role: true, isActive: true, teacherApprovedAt: true },
+    select: { id: true, email: true, role: true, isActive: true, teacherApprovedAt: true },
   });
 
   if (!user || !user.isActive) redirect("/giris?pasif=1");
@@ -38,4 +38,16 @@ export async function canManageCurriculumSubject(userId: string, subjectId: stri
     select: { teacherId: true },
   });
   return Boolean(assignment);
+}
+
+export async function requireRoleApi(...roles: UserRole[]) {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false as const, status: 401 };
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, email: true, role: true, isActive: true, teacherApprovedAt: true },
+  });
+  if (!user || !user.isActive) return { ok: false as const, status: 401 };
+  if (!roles.includes(user.role)) return { ok: false as const, status: 403 };
+  return { ok: true as const, user, session };
 }

@@ -10,7 +10,7 @@ export default async function LoginPage() {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-black">Tekrar hoş geldin</h2>
-      <LoginForm />
+      <LoginForm turnstileSiteKey={process.env.TURNSTILE_SITE_KEY || ""} />
       {process.env.GOOGLE_CLIENT_ID ? (
         <>
           <div className="flex items-center gap-3 text-xs muted">

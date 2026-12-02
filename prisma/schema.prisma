@@ -92,6 +92,18 @@ model Level {
   @@index([educationSystemId, status, order])
 }
 
+enum ActionTokenType {
+  SET_PASSWORD
+  PASSWORD_RESET
+}
+
+enum AdminApprovalStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum QuestionType {
   MULTIPLE_CHOICE
   TRUE_FALSE
@@ -177,6 +189,7 @@ model Guardian {
   fullName              String
   relation              GuardianRelation
   email                 String
+  normalizedEmail       String
   phone                 String?
   consentStatus         GuardianConsentStatus @default(PENDING)
   consentedAt           DateTime?
@@ -191,6 +204,7 @@ model Guardian {
 
   @@unique([studentId, email])
   @@index([email])
+  @@index([normalizedEmail])
   @@index([studentId])
 }
 
@@ -247,6 +261,21 @@ model RateLimit {
   windowStart DateTime
   expiresAt   DateTime
 
+  @@index([expiresAt])
+}
+
+model ActionToken {
+  id        String          @id @default(cuid())
+  userId    String
+  type      ActionTokenType
+  tokenHash String          @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
   @@index([expiresAt])
 }
 
@@ -339,6 +368,7 @@ model User {
   guardianReports GuardianReport[]
   appSettings     AppSetting[]
   usageLogs       UsageLog[]
+  actionTokens    ActionToken[]
 }
 
 model Account {
@@ -383,18 +413,19 @@ model VerificationToken {
 // ── Öğrenci ve müfredat ────────────────────────────────────────────────────
 
 model StudentProfile {
-  id                  String      @id @default(cuid())
-  userId              String      @unique
+  id                  String              @id @default(cuid())
+  userId              String              @unique
   educationSystemId   String?
   levelId             String?
   agentName           String
   agentAvatar         String
-  preferredMode       StudyIntent @default(DERS_CALIS)
+  preferredMode       StudyIntent         @default(DERS_CALIS)
   lastActivity        Json?
   kvkkAcceptedAt      DateTime?
-  onboardingCompleted Boolean     @default(false)
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  adminApprovalStatus AdminApprovalStatus @default(NOT_REQUIRED)
+  onboardingCompleted Boolean             @default(false)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   educationSystem EducationSystem? @relation(fields: [educationSystemId], references: [id], onDelete: SetNull)
@@ -440,6 +471,7 @@ model Subject {
 
   level              Level               @relation(fields: [levelId], references: [id], onDelete: Restrict)
   units              Unit[]
+  outcomes           Outcome[]
   studentProfiles    StudentSubject[]
   questionSets       QuestionSet[]
   extractedQuestions ExtractedQuestion[]
@@ -490,16 +522,20 @@ model Topic {
 model Outcome {
   id          String        @id @default(cuid())
   topicId     String
-  code        String        @unique
+  subjectId   String
+  code        String
   description String        @db.Text
   status      ContentStatus @default(DRAFT)
 
   topic              Topic               @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  subject            Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   questions          Question[]
   masteries          OutcomeMastery[]
   extractedQuestions ExtractedQuestion[]
 
+  @@unique([subjectId, code])
   @@index([topicId])
+  @@index([subjectId])
 }
 
 // ── Öğrenci içerikleri ─────────────────────────────────────────────────────

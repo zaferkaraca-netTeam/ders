@@ -7,9 +7,11 @@ import { signIn } from "@/auth";
 import { prisma } from "@/lib/db";
 import { getStudentSignupEnabled } from "@/lib/flags";
 import { getRequestIp } from "@/lib/request-ip";
-import { consumeRateLimit, rateLimitKey } from "@/lib/rate-limit";
+import { consumeRateLimits, MINUTE } from "@/lib/rate-limit";
+import { verifyTurnstile, turnstileRequiredInProduction } from "@/lib/turnstile";
 import { createToken, hashToken } from "@/lib/tokens";
 import { sendGuardianConsentEmailForGuardian } from "@/lib/guardian";
+import { normalizeEmail } from "@/lib/email-utils";
 import { loginSchema, registerSchema } from "@/lib/validation/auth";
 
 export type AuthFormState = { error?: string };
@@ -18,7 +20,7 @@ export async function registerAction(
   _prevState: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  if (!(await getStudentSignupEnabled())) {
+  if (!(await getStudentSignupEnabled()) || turnstileRequiredInProduction()) {
     return { error: "Öğrenci kaydı şu anda kapalı. Yönetici açtığında tekrar dene." };
   }
 
@@ -42,11 +44,14 @@ export async function registerAction(
   const normalizedCode = classCode?.trim().toUpperCase() || null;
   const ip = await getRequestIp();
 
-  if (!(await consumeRateLimit(rateLimitKey("register", ip, email)))) {
-    return { error: "Çok fazla kayıt denemesi. 15 dakika sonra tekrar dene." };
+  if (!(await consumeRateLimits({ scope: "register", ip, identity: email, ipLimit: 5, identityLimit: 5, comboLimit: 5, windowMs: 60 * MINUTE }))) {
+    return { error: "Çok fazla kayıt denemesi. Lütfen daha sonra tekrar dene." };
   }
-  if (normalizedCode && !(await consumeRateLimit(rateLimitKey("classcode", ip, normalizedCode)))) {
+  if (normalizedCode && !(await consumeRateLimits({ scope: "classcode", ip, identity: normalizedCode, ipLimit: 10, identityLimit: 10, comboLimit: 10, windowMs: 15 * MINUTE }))) {
     return { error: "Çok fazla sınıf kodu denemesi. 15 dakika sonra tekrar dene." };
+  }
+  if (!(await verifyTurnstile(formData.get("cf-turnstile-response")))) {
+    return { error: "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar dene." };
   }
 
   const classroom = normalizedCode
@@ -59,6 +64,13 @@ export async function registerAction(
     return { error: "Sınıf kodu geçersiz veya pasif." };
   }
 
+  const normalizedStudentEmail = normalizeEmail(email);
+  const normalizedGuardianEmail = normalizeEmail(guardianEmail);
+  if (normalizedStudentEmail === normalizedGuardianEmail) {
+    return { error: "Veli e-postası öğrencinin kendi e-postası olamaz." };
+  }
+  const guardianUsage = await prisma.guardian.count({ where: { normalizedEmail: normalizedGuardianEmail } });
+  const adminApprovalStatus = guardianUsage >= 5 ? "PENDING" : "NOT_REQUIRED";
   const consentToken = createToken();
   const subscriptionToken = createToken();
   const consentTokenHash = hashToken(consentToken);
@@ -76,6 +88,7 @@ export async function registerAction(
           profile: {
             create: {
               levelId: null,
+              adminApprovalStatus,
               agentName: "Arkadaş",
               agentAvatar: "🦊",
               kvkkAcceptedAt: new Date(),
@@ -85,6 +98,7 @@ export async function registerAction(
                   fullName: guardianName,
                   relation: guardianRelation,
                   email: guardianEmail,
+                  normalizedEmail: normalizedGuardianEmail,
                   phone: guardianPhone || null,
                   consentTokenHash,
                   consentTokenExpiresAt,
@@ -153,7 +167,10 @@ export async function loginAction(
   }
 
   const ip = await getRequestIp();
-  if (!(await consumeRateLimit(rateLimitKey("login", ip, parsed.data.email)))) {
+  if (!(await verifyTurnstile(formData.get("cf-turnstile-response")))) {
+    return { error: "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar dene." };
+  }
+  if (!(await consumeRateLimits({ scope: "login", ip, identity: parsed.data.email, ipLimit: 30, identityLimit: 10, comboLimit: 10, windowMs: 15 * MINUTE }))) {
     return { error: "Çok fazla giriş denemesi. 15 dakika sonra tekrar dene." };
   }
 

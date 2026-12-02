@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CurriculumImportForm } from "@/components/admin/CurriculumImportForm";
+import { prisma } from "@/lib/db";
 
 export default async function CurriculumImportPage({
   searchParams,
@@ -7,6 +8,7 @@ export default async function CurriculumImportPage({
   searchParams: Promise<{ mesaj?: string; hata?: string }>;
 }) {
   const { mesaj, hata } = await searchParams;
+  const systems = await prisma.educationSystem.findMany({ orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true } });
   return (
     <div className="space-y-5">
       <div>
@@ -17,7 +19,7 @@ export default async function CurriculumImportPage({
       {mesaj ? <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{mesaj}</p> : null}
       {hata ? <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{hata}</p> : null}
       <section className="card p-5">
-        <CurriculumImportForm />
+        <CurriculumImportForm systems={systems} />
       </section>
       <section className="card p-5 text-sm muted">
         <h2 className="font-black text-[var(--foreground)]">CSV başlıkları</h2>

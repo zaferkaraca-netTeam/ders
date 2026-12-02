@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { registerAction, type AuthFormState } from "@/app/(auth)/actions";
+import { Turnstile } from "@/components/auth/Turnstile";
 
 const initialState: AuthFormState = {};
 
-export function RegisterForm() {
+export function RegisterForm({ turnstileSiteKey }: { turnstileSiteKey: string }) {
   const [state, formAction, pending] = useActionState(registerAction, initialState);
 
   return (
@@ -61,6 +62,7 @@ export function RegisterForm() {
         <input type="checkbox" name="kvkk" value="on" required className="mt-1 h-4 w-4" />
         <span>KVKK aydınlatma metnini okudum ve kişisel verilerimin işlenmesini onaylıyorum.</span>
       </label>
+      <Turnstile siteKey={turnstileSiteKey} />
       {state.error ? (
         <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
           {state.error}

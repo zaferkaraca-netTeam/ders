@@ -6,12 +6,12 @@ import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { sendGuardianConsentForStudent } from "@/lib/guardian";
 import { getRequestIp } from "@/lib/request-ip";
-import { consumeRateLimit, rateLimitKey } from "@/lib/rate-limit";
+import { consumeRateLimits, DAY } from "@/lib/rate-limit";
 
 export async function resendGuardianConsent() {
   const { user } = await requireRole("STUDENT");
   const ip = await getRequestIp();
-  if (!(await consumeRateLimit(rateLimitKey("guardian-resend", ip, user.id)))) {
+  if (!(await consumeRateLimits({ scope: "guardian-resend", ip, identity: user.id, ipLimit: 10, identityLimit: 3, comboLimit: 3, windowMs: DAY }))) {
     redirect("/veli-onayi-bekleniyor?hata=limit");
   }
   const profile = await prisma.studentProfile.findUnique({

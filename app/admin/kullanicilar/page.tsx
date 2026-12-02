@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { approveTeacher, deleteUser, toggleUserActive, updateUserRole } from "./actions";
+import { approveStudentRegistration, approveTeacher, createInternalUser, deleteUser, toggleUserActive, updateUserRole } from "./actions";
 
 const ROLE_LABEL: Record<string, string> = { ADMIN: "Yönetici", TEACHER: "Öğretmen", STUDENT: "Öğrenci" };
 const CONSENT_LABEL: Record<string, string> = { PENDING: "Bekliyor", APPROVED: "Onaylı", REJECTED: "Reddedildi" };
@@ -38,6 +38,20 @@ export default async function AdminUsersPage({
       </div>
 
       {mesaj ? <p className="rounded-xl bg-indigo-50 px-3 py-2 text-sm text-[var(--brand)]">{mesaj}</p> : null}
+
+      <section className="card p-5">
+        <h2 className="font-black">Kullanıcı ekle</h2>
+        <form action={createInternalUser} className="mt-3 flex flex-wrap items-end gap-2">
+          <input name="name" className="input !w-48" placeholder="Ad soyad" required />
+          <input name="email" type="email" className="input !w-64" placeholder="E-posta" required />
+          <select name="role" className="input !w-36" defaultValue="TEACHER">
+            <option value="TEACHER">Öğretmen</option>
+            <option value="ADMIN">Admin</option>
+          </select>
+          <button className="btn" type="submit">Ekle</button>
+        </form>
+        <p className="mt-2 text-xs muted">Şifre admin tarafından girilmez; kullanıcıya 48 saatlik tek kullanımlık bağlantı gönderilir.</p>
+      </section>
 
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[900px] text-left text-sm">
@@ -84,9 +98,18 @@ export default async function AdminUsersPage({
                     {user.role === "TEACHER" && !user.teacherApprovedAt ? (
                       <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Onay bekliyor</span>
                     ) : null}
+                    {user.profile?.adminApprovalStatus === "PENDING" ? (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Veli limiti</span>
+                    ) : null}
                   </td>
                   <td className="p-3">
                     <div className="flex flex-wrap gap-2">
+                      {user.profile?.adminApprovalStatus === "PENDING" ? (
+                        <form action={approveStudentRegistration}>
+                          <input type="hidden" name="userId" value={user.id} />
+                          <button className="btn !px-2 !py-1 text-xs" type="submit">Öğrenciyi onayla</button>
+                        </form>
+                      ) : null}
                       {user.role === "TEACHER" && !user.teacherApprovedAt ? (
                         <form action={approveTeacher}>
                           <input type="hidden" name="userId" value={user.id} />
@@ -99,8 +122,9 @@ export default async function AdminUsersPage({
                           {user.isActive ? "Askıya al" : "Aktifleştir"}
                         </button>
                       </form>
-                      <form action={deleteUser}>
+                      <form action={deleteUser} className="flex items-center gap-1">
                         <input type="hidden" name="userId" value={user.id} />
+                        <input name="confirmEmail" className="input !w-48 !p-1 text-xs" placeholder={user.email || "e-posta onayı"} />
                         <button className="rounded-lg border border-red-200 px-2 py-1 text-xs font-bold text-red-700 hover:bg-red-50" type="submit">
                           Sil
                         </button>

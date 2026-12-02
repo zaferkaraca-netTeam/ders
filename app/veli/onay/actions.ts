@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { getRequestIp } from "@/lib/request-ip";
-import { consumeRateLimit, rateLimitKey } from "@/lib/rate-limit";
+import { consumeRateLimits, MINUTE } from "@/lib/rate-limit";
 import { hashToken } from "@/lib/tokens";
 
 export async function answerGuardianConsent(formData: FormData) {
@@ -13,7 +13,7 @@ export async function answerGuardianConsent(formData: FormData) {
   const ip = await getRequestIp();
   const tokenHash = hashToken(token);
 
-  if (!(await consumeRateLimit(rateLimitKey("guardian-consent", ip, tokenHash)))) {
+  if (!(await consumeRateLimits({ scope: "guardian-consent", ip, identity: tokenHash, ipLimit: 10, identityLimit: 10, comboLimit: 10, windowMs: 15 * MINUTE }))) {
     redirect("/veli/onay/sonuc?durum=limit");
   }
   if (!["APPROVED", "REJECTED"].includes(decision)) {

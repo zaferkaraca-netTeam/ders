@@ -91,10 +91,10 @@ export default async function AdminCurriculumPage({
                 <StatusSelect value={subject.status} />
                 <button className="btn !px-3 !py-2 text-xs" type="submit">Güncelle</button>
               </form>
-              <form action={deleteSubject}>
+              {subject.status === "DRAFT" ? <form action={deleteSubject}>
                 <input type="hidden" name="id" value={subject.id} />
                 <button className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50" type="submit">Dersi sil</button>
-              </form>
+              </form> : null}
             </div>
 
             {subject.units.map((unit) => (
@@ -112,10 +112,10 @@ export default async function AdminCurriculumPage({
                       <StatusSelect value={unit.status} />
                       <button className="btn btn-ghost !px-3 !py-2 text-xs" type="submit">Güncelle</button>
                     </form>
-                    <form action={deleteUnit}>
+                    {unit.status === "DRAFT" ? <form action={deleteUnit}>
                       <input type="hidden" name="id" value={unit.id} />
                       <button className="text-xs font-bold text-red-700" type="submit">Sil</button>
-                    </form>
+                    </form> : null}
                   </div>
 
                   <form action={createUnit} className="flex flex-wrap gap-2 rounded-lg bg-slate-50 p-2">
@@ -144,10 +144,10 @@ export default async function AdminCurriculumPage({
                             <StatusSelect value={topic.status} />
                             <button className="btn btn-ghost !px-3 !py-2 text-xs" type="submit">Güncelle</button>
                           </form>
-                          <form action={deleteTopic}>
+                          {topic.status === "DRAFT" ? <form action={deleteTopic}>
                             <input type="hidden" name="id" value={topic.id} />
                             <button className="text-xs font-bold text-red-700" type="submit">Sil</button>
-                          </form>
+                          </form> : null}
                         </div>
 
                         <form action={createTopic} className="flex flex-wrap gap-2 rounded-lg bg-slate-50 p-2">
@@ -171,10 +171,10 @@ export default async function AdminCurriculumPage({
                                 <StatusSelect value={outcome.status} />
                                 <button className="btn btn-ghost !px-2 !py-1 text-xs" type="submit">Kaydet</button>
                               </form>
-                              <form action={deleteOutcome}>
+                              {outcome.status === "DRAFT" ? <form action={deleteOutcome}>
                                 <input type="hidden" name="id" value={outcome.id} />
                                 <button className="text-xs font-bold text-red-700" type="submit">Sil</button>
-                              </form>
+                              </form> : null}
                             </div>
                           ))}
                           <form action={createOutcome} className="flex flex-wrap gap-2">

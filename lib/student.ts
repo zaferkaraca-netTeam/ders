@@ -29,6 +29,7 @@ export async function requireStudentProfile(options: Options = {}) {
   });
 
   if (!profile) redirect("/karsilama");
+  if (profile.adminApprovalStatus === "PENDING" || profile.adminApprovalStatus === "REJECTED") redirect("/onay-bekleniyor");
   const guardianApproved = profile.guardians.some((g) => g.consentStatus === "APPROVED");
   if (!guardianApproved && !options.allowPendingGuardian) redirect("/veli-onayi-bekleniyor");
   if (!profile.onboardingCompleted && !options.allowPendingGuardian) redirect("/karsilama");

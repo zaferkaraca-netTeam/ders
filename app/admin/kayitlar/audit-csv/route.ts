@@ -1,13 +1,13 @@
-import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { requireRoleApi } from "@/lib/authz";
 
 function csvCell(value: unknown) {
   return `"${String(value ?? "").replaceAll('"', '""')}"`;
 }
 
 export async function GET() {
-  const session = await auth();
-  if (session?.user?.role !== "ADMIN") return new Response("Yetkisiz", { status: 403 });
+  const auth = await requireRoleApi("ADMIN");
+  if (!auth.ok) return new Response("Yetkisiz", { status: auth.status });
   const rows = await prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 5000 });
   const lines = [
     ["createdAt", "actorId", "action", "entityType", "entityId"].map(csvCell).join(","),
