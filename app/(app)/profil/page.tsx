@@ -36,7 +36,7 @@ export default async function ProfilePage() {
         </div>
         <div className="flex items-center justify-between p-4">
           <span className="text-sm muted">Sınıf</span>
-          <span className="font-bold">{profile.level?.name || "Seçilmedi"}</span>
+          <span className="font-bold">{profile.educationSystem?.name || "—"} · {profile.level?.name || "Seçilmedi"}</span>
         </div>
       </section>
 

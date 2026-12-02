@@ -27,11 +27,11 @@ export default async function AdminCurriculumPage({
   searchParams: Promise<{ mesaj?: string; hata?: string }>;
 }) {
   const { mesaj, hata } = await searchParams;
-  const levels = await prisma.level.findMany({ orderBy: [{ order: "asc" }, { name: "asc" }] });
+  const levels = await prisma.level.findMany({ orderBy: [{ educationSystem: { name: "asc" } }, { order: "asc" }, { name: "asc" }], include: { educationSystem: true } });
   const subjects = await prisma.subject.findMany({
     orderBy: [{ level: { name: "asc" } }, { name: "asc" }],
     include: {
-      level: true,
+      level: { include: { educationSystem: true } },
       units: {
         orderBy: { order: "asc" },
         include: {
@@ -62,7 +62,7 @@ export default async function AdminCurriculumPage({
         <form action={createSubject} className="mt-3 grid gap-2 md:grid-cols-6">
           <select name="levelId" className="input" required defaultValue="">
             <option value="" disabled>Seviye seç</option>
-            {levels.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
+            {levels.map((level) => <option key={level.id} value={level.id}>{level.educationSystem.name} — {level.name}</option>)}
           </select>
           <input name="name" className="input" placeholder="Ders adı" required />
           <input name="slug" className="input" placeholder="slug (opsiyonel)" />
@@ -76,7 +76,7 @@ export default async function AdminCurriculumPage({
         <details key={subject.id} open className="card p-5">
           <summary className="cursor-pointer">
             <span className="text-lg font-black">{subject.name}</span>
-            <span className="ml-2 text-sm muted">{subject.level.name} · {STATUS_LABEL[subject.status]} · {subject.units.length} ünite</span>
+            <span className="ml-2 text-sm muted">{subject.level.educationSystem.name} · {subject.level.name} · {STATUS_LABEL[subject.status]} · {subject.units.length} ünite</span>
           </summary>
 
           <div className="mt-4 space-y-3">
@@ -84,7 +84,7 @@ export default async function AdminCurriculumPage({
               <form action={updateSubject} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={subject.id} />
                 <select name="levelId" defaultValue={subject.levelId} className="input !w-36 !p-2 text-sm">
-                  {levels.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
+                  {levels.map((level) => <option key={level.id} value={level.id}>{level.educationSystem.name} — {level.name}</option>)}
                 </select>
                 <input name="name" defaultValue={subject.name} className="input !w-40 !p-2 text-sm" />
                 <input name="description" defaultValue={subject.description || ""} className="input !w-56 !p-2 text-sm" placeholder="Açıklama" />

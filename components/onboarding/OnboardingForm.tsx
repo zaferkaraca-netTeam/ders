@@ -6,6 +6,7 @@ import { completeOnboarding, type OnboardingState } from "@/app/karsilama/action
 type LevelOption = {
   id: string;
   name: string;
+  educationSystem: { name: string };
   subjects: { id: string; name: string; description: string | null }[];
 };
 
@@ -50,7 +51,7 @@ export function OnboardingForm({
               required
             >
               <option value="" disabled>Seç</option>
-              {levels.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
+              {levels.map((level) => <option key={level.id} value={level.id}>{level.educationSystem.name} — {level.name}</option>)}
             </select>
           </>
         )}

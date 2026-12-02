@@ -13,6 +13,7 @@ export async function requireStudentProfile(options: Options = {}) {
   const profile = await prisma.studentProfile.findUnique({
     where: { userId: user.id },
     include: {
+      educationSystem: true,
       level: true,
       subjects: {
         include: { subject: { include: { level: true } } },

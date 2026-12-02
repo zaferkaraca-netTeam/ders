@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 export const PUBLISHED = "PUBLISHED" as const;
 
 export function publishedLevelWhere(extra: Prisma.LevelWhereInput = {}): Prisma.LevelWhereInput {
-  return { ...extra, status: PUBLISHED };
+  return { ...extra, status: PUBLISHED, educationSystem: { status: PUBLISHED } };
 }
 
 export function publishedSubjectWhere(extra: Prisma.SubjectWhereInput = {}): Prisma.SubjectWhereInput {

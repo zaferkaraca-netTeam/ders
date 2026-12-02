@@ -9,10 +9,13 @@ export default async function AdminLevelsPage({
   searchParams: Promise<{ mesaj?: string; hata?: string }>;
 }) {
   const { mesaj, hata } = await searchParams;
-  const levels = await prisma.level.findMany({
-    orderBy: [{ order: "asc" }, { name: "asc" }],
-    include: { _count: { select: { subjects: true, profiles: true, classrooms: true } } },
-  });
+  const [levels, systems] = await Promise.all([
+    prisma.level.findMany({
+      orderBy: [{ educationSystem: { name: "asc" } }, { order: "asc" }, { name: "asc" }],
+      include: { educationSystem: true, _count: { select: { subjects: true, profiles: true, classrooms: true } } },
+    }),
+    prisma.educationSystem.findMany({ orderBy: [{ order: "asc" }, { name: "asc" }] }),
+  ]);
 
   return (
     <div className="space-y-5">
@@ -26,7 +29,11 @@ export default async function AdminLevelsPage({
       <section className="card p-5">
         <h2 className="font-black">Yeni seviye</h2>
         <form action={createLevel} className="mt-3 flex flex-wrap items-end gap-2">
-          <input name="name" className="input !w-56" placeholder="Örn. 5. sınıf" required />
+          <select name="educationSystemId" className="input !w-52" required defaultValue="">
+            <option value="" disabled>Eğitim sistemi</option>
+            {systems.map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}
+          </select>
+          <input name="name" className="input !w-40" placeholder="Örn. 5. sınıf" required />
           <input name="order" type="number" defaultValue={0} className="input !w-24" />
           <select name="status" className="input !w-32" defaultValue="DRAFT">
             {Object.entries(STATUS_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -42,9 +49,12 @@ export default async function AdminLevelsPage({
             {levels.map((level) => (
               <tr key={level.id}>
                 <td className="p-3">
-                  <form action={updateLevel} className="flex items-center gap-2">
+                  <form action={updateLevel} className="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="id" value={level.id} />
-                    <input name="name" defaultValue={level.name} className="input !w-44 !p-2" />
+                    <select name="educationSystemId" defaultValue={level.educationSystemId} className="input !w-40 !p-2">
+                      {systems.map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}
+                    </select>
+                    <input name="name" defaultValue={level.name} className="input !w-32 !p-2" />
                     <input name="order" type="number" defaultValue={level.order} className="input !w-20 !p-2" />
                     <select name="status" defaultValue={level.status} className="input !w-28 !p-2">
                       {Object.entries(STATUS_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

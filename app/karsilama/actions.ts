@@ -38,8 +38,8 @@ export async function completeOnboarding(
   }
 
   const level = await prisma.level.findFirst({
-    where: { id: parsed.data.levelId, status: "PUBLISHED" },
-    select: { id: true, name: true },
+    where: { id: parsed.data.levelId, status: "PUBLISHED", educationSystem: { status: "PUBLISHED" } },
+    select: { id: true, name: true, educationSystemId: true },
   });
   if (!level) return { error: "Seçtiğin seviye yayında değil." };
 
@@ -77,6 +77,7 @@ export async function completeOnboarding(
       ? await tx.studentProfile.update({
           where: { id: existing.id },
           data: {
+            educationSystemId: level.educationSystemId,
             levelId: level.id,
             agentName: parsed.data.agentName,
             agentAvatar: parsed.data.agentAvatar,
@@ -86,6 +87,7 @@ export async function completeOnboarding(
       : await tx.studentProfile.create({
           data: {
             userId: user.id,
+            educationSystemId: level.educationSystemId,
             levelId: level.id,
             agentName: parsed.data.agentName,
             agentAvatar: parsed.data.agentAvatar,

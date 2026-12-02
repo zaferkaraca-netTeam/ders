@@ -20,10 +20,11 @@ async function actor() { return (await requireRole("ADMIN")).user; }
 export async function createLevel(formData: FormData) {
   const user = await actor();
   const name = text(formData, "name");
-  if (!name) back("Seviye adı zorunlu.", true);
+  const educationSystemId = text(formData, "educationSystemId");
+  if (!name || !educationSystemId) back("Seviye adı ve eğitim sistemi zorunlu.", true);
   try {
     const level = await prisma.level.create({
-      data: { name, order: Number(formData.get("order") || 0), status: status(formData) },
+      data: { educationSystemId, name, order: Number(formData.get("order") || 0), status: status(formData) },
     });
     await writeAudit({ actorId: user.id, action: "admin.level.create", entityType: "Level", entityId: level.id, after: { name } });
   } catch { back("Seviye oluşturulamadı; ad benzersiz olmalı.", true); }
@@ -35,11 +36,11 @@ export async function createLevel(formData: FormData) {
 export async function updateLevel(formData: FormData) {
   const user = await actor();
   const id = text(formData, "id");
-  const before = await prisma.level.findUnique({ where: { id }, select: { name: true, order: true, status: true } });
+  const before = await prisma.level.findUnique({ where: { id }, select: { name: true, order: true, status: true, educationSystemId: true } });
   if (!before) back("Seviye bulunamadı.", true);
   await prisma.level.update({
     where: { id },
-    data: { name: text(formData, "name") || before.name, order: Number(formData.get("order") || before.order), status: status(formData) },
+    data: { name: text(formData, "name") || before.name, educationSystemId: text(formData, "educationSystemId") || before.educationSystemId, order: Number(formData.get("order") || before.order), status: status(formData) },
   });
   await writeAudit({ actorId: user.id, action: "admin.level.update", entityType: "Level", entityId: id, before });
   revalidatePath("/admin/seviyeler");

@@ -24,11 +24,16 @@ export async function importCurriculumAction(formData: FormData) {
 
   const summary = summarizeBundle(bundle);
   await prisma.$transaction(async (tx) => {
+    const defaultSystem = await tx.educationSystem.upsert({
+      where: { name: "Türkiye – MEB" },
+      update: {},
+      create: { name: "Türkiye – MEB", countryCode: "TR", language: "tr", order: 0, status: "PUBLISHED" },
+    });
     for (const subjectData of bundle.subjects) {
       const level = await tx.level.upsert({
-        where: { name: subjectData.level },
+        where: { educationSystemId_name: { educationSystemId: defaultSystem.id, name: subjectData.level } },
         update: {},
-        create: { name: subjectData.level, order: 0, status: "DRAFT" },
+        create: { educationSystemId: defaultSystem.id, name: subjectData.level, order: 0, status: "DRAFT" },
       });
       const subject = await tx.subject.upsert({
         where: { levelId_slug: { levelId: level.id, slug: subjectData.slug } },

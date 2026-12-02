@@ -21,11 +21,12 @@ export default async function OnboardingPage() {
   if (profile?.onboardingCompleted) redirect("/ana-sayfa");
 
   const levels = await prisma.level.findMany({
-    where: { status: "PUBLISHED", subjects: { some: { status: "PUBLISHED" } } },
-    orderBy: [{ order: "asc" }, { name: "asc" }],
+    where: { status: "PUBLISHED", educationSystem: { status: "PUBLISHED" }, subjects: { some: { status: "PUBLISHED" } } },
+    orderBy: [{ educationSystem: { name: "asc" } }, { order: "asc" }, { name: "asc" }],
     select: {
       id: true,
       name: true,
+      educationSystem: { select: { name: true } },
       subjects: {
         where: { status: "PUBLISHED" },
         orderBy: { name: "asc" },
