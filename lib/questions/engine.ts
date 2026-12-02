@@ -4,7 +4,20 @@ import { getTopicContext } from "@/lib/llm/context";
 import { generatedQuestionSchema, type GeneratedQuestion } from "@/lib/llm/schemas";
 import { z } from "zod";
 
-const verifyResultSchema = z.object({
+const verifyResultSchema = z.preprocess((value) => {
+  if (!value || typeof value !== "object") return value;
+  const raw = value as Record<string, unknown>;
+  const wrapped = (raw.VerifyResult || raw.rubric || raw) as Record<string, unknown>;
+  return {
+    blindAnswer: wrapped.blindAnswer ?? wrapped.answer ?? null,
+    outcomeFit: wrapped.outcomeFit ?? wrapped.suitabilityToOutcome,
+    languageFit: wrapped.languageFit ?? wrapped.languageLevelSuitability,
+    singleCorrect: wrapped.singleCorrect ?? wrapped.singleCorrectAnswer,
+    distractorQuality: wrapped.distractorQuality ?? wrapped.misdirectionQuality,
+    difficultyFit: wrapped.difficultyFit ?? wrapped.difficultyConsistency,
+    reason: wrapped.reason ?? wrapped.note ?? "rubrik",
+  };
+}, z.object({
   blindAnswer: z.string().optional().nullable(),
   outcomeFit: z.number().int().min(1).max(5),
   languageFit: z.number().int().min(1).max(5),
@@ -12,7 +25,7 @@ const verifyResultSchema = z.object({
   distractorQuality: z.number().int().min(1).max(5),
   difficultyFit: z.number().int().min(1).max(5),
   reason: z.string().max(1000),
-});
+}));
 
 function normalize(value: string): string {
   return value.toLocaleLowerCase("tr-TR").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
@@ -37,6 +50,16 @@ export function normalizeNumericAnswer(value: string): number | null {
   }
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
+}
+
+function normalizeOptions(question: GeneratedQuestion, expected: number): GeneratedQuestion {
+  if (expected !== 3 || question.options.length !== 4) return question;
+  const correctLabel = question.correctAnswer.trim().toUpperCase();
+  const candidates = question.options.filter((option) => option.label.trim().toUpperCase() !== correctLabel);
+  const removeLabel = candidates[candidates.length - 1]?.label;
+  const kept = question.options.filter((option) => option.label !== removeLabel).map((option, index) => ({ ...option, label: String.fromCharCode(65 + index) }));
+  const newCorrect = kept.find((option) => option.text === question.options.find((item) => item.label === question.correctAnswer)?.text)?.label || question.correctAnswer;
+  return { ...question, options: kept, correctAnswer: newCorrect };
 }
 
 function validateCode(question: GeneratedQuestion, context: Awaited<ReturnType<typeof getTopicContext>>): string[] {
@@ -121,6 +144,7 @@ export async function generateQuestionsForOutcome(outcomeId: string, count: numb
           attempt: attempt + 1,
           rules: "Tek kazanım; görsel yok; seçenek sayısı sınıf düzeyine uygun; her çeldirici tipik hata.",
         }, generatedQuestionSchema, { userId });
+        generated.data = normalizeOptions(generated.data, optionCountFromLevel(context.level));
         const errors = validateCode(generated.data, context);
         if (errors.length > 0) throw new Error(errors.join("; "));
         if (await similarStemExists(outcomeId, generated.data.stem)) throw new Error("BENZER_SORU");
