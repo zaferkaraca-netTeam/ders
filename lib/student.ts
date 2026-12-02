@@ -18,6 +18,9 @@ export async function requireStudentProfile() {
       enrollments: {
         include: { classroom: true },
       },
+      guardians: {
+        orderBy: { createdAt: "asc" },
+      },
     },
   });
 

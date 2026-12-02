@@ -1,6 +1,7 @@
 "use server";
 
 import { Prisma } from "@prisma/client";
+import { randomBytes } from "node:crypto";
 import { hash } from "bcryptjs";
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
@@ -23,7 +24,10 @@ export async function registerAction(
     name: formData.get("name"),
     email: formData.get("email"),
     password: formData.get("password"),
+    guardianName: formData.get("guardianName"),
+    guardianRelation: formData.get("guardianRelation"),
     guardianEmail: formData.get("guardianEmail"),
+    guardianPhone: formData.get("guardianPhone"),
     classCode: formData.get("classCode"),
     kvkk: formData.get("kvkk"),
   });
@@ -32,7 +36,16 @@ export async function registerAction(
     return { error: parsed.error.issues[0]?.message ?? "Formu kontrol et." };
   }
 
-  const { name, email, password, guardianEmail, classCode } = parsed.data;
+  const {
+    name,
+    email,
+    password,
+    guardianName,
+    guardianRelation,
+    guardianEmail,
+    guardianPhone,
+    classCode,
+  } = parsed.data;
   const normalizedCode = classCode?.trim().toUpperCase() || null;
 
   const classroom = normalizedCode
@@ -60,9 +73,17 @@ export async function registerAction(
               level: "Belirtilmedi",
               agentName: "Arkadaş",
               agentAvatar: "🦊",
-              guardianEmail: guardianEmail || null,
               kvkkAcceptedAt: new Date(),
               onboardingCompleted: false,
+              guardians: {
+                create: {
+                  fullName: guardianName,
+                  relation: guardianRelation,
+                  email: guardianEmail,
+                  phone: guardianPhone || null,
+                  subscriptionToken: randomBytes(32).toString("base64url"),
+                },
+              },
             },
           },
         },
@@ -85,6 +106,7 @@ export async function registerAction(
             role: "STUDENT",
             level: "Belirtilmedi",
             classroomId: classroom?.id ?? null,
+            hasGuardian: true,
           },
         },
       });

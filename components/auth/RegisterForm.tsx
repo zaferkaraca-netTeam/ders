@@ -28,9 +28,34 @@ export function RegisterForm() {
         <input id="classCode" name="classCode" className="input" placeholder="Örn. 5A-2K9F" maxLength={16} />
         <p className="mt-1 text-xs muted">Kodla katılırsan öğretmenin akademik durumunu görebilir.</p>
       </div>
-      <div>
-        <label className="label" htmlFor="guardianEmail">Veli e-postası <span className="muted">(opsiyonel, onay için)</span></label>
-        <input id="guardianEmail" name="guardianEmail" type="email" className="input" autoComplete="email" />
+      <div className="rounded-xl border border-[var(--line)] p-3">
+        <p className="mb-3 text-sm font-bold">Veli bilgisi</p>
+        <div className="space-y-3">
+          <div>
+            <label className="label" htmlFor="guardianName">Veli adı soyadı</label>
+            <input id="guardianName" name="guardianName" className="input" autoComplete="name" required minLength={2} maxLength={80} />
+          </div>
+          <div>
+            <label className="label" htmlFor="guardianRelation">Yakınlık</label>
+            <select id="guardianRelation" name="guardianRelation" className="input" required defaultValue="">
+              <option value="" disabled>Seç</option>
+              <option value="MOTHER">Anne</option>
+              <option value="FATHER">Baba</option>
+              <option value="OTHER">Diğer</option>
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="guardianEmail">Veli e-postası</label>
+            <input id="guardianEmail" name="guardianEmail" type="email" className="input" autoComplete="email" required />
+          </div>
+          <div>
+            <label className="label" htmlFor="guardianPhone">Veli telefonu <span className="muted">(opsiyonel)</span></label>
+            <input id="guardianPhone" name="guardianPhone" type="tel" className="input" autoComplete="tel" maxLength={30} />
+          </div>
+        </div>
+        <p className="mt-2 text-xs muted">
+          Veli onayı tamamlanana kadar hesabın sınırlı kalır. Onay bağlantısı veli e-postasına gönderilir.
+        </p>
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="kvkk" value="on" required className="mt-1 h-4 w-4" />

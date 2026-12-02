@@ -4,13 +4,12 @@ export const registerSchema = z.object({
   name: z.string().trim().min(2, "Adın en az 2 karakter olmalı.").max(60),
   email: z.string().trim().toLowerCase().email("Geçerli bir e-posta yaz."),
   password: z.string().min(8, "Şifre en az 8 karakter olmalı.").max(100),
-  guardianEmail: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Veli e-postası geçerli olmalı.")
-    .optional()
-    .or(z.literal("")),
+  guardianName: z.string().trim().min(2, "Veli adı en az 2 karakter olmalı.").max(80),
+  guardianRelation: z.enum(["MOTHER", "FATHER", "OTHER"], {
+    message: "Veli yakınlığını seç.",
+  }),
+  guardianEmail: z.string().trim().toLowerCase().email("Veli e-postası geçerli olmalı."),
+  guardianPhone: z.string().trim().max(30).optional().or(z.literal("")),
   classCode: z.string().trim().max(16).optional().or(z.literal("")),
   kvkk: z.literal("on", { message: "KVKK aydınlatma metnini onaylamalısın." }),
 });

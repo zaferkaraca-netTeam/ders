@@ -13,7 +13,9 @@ Tamamlananlar:
 - `Classroom`, `Enrollment`, `TeacherSubject` ve `AuditLog` modelleri
 - İlk admin seed'i (`ADMIN_EMAIL`, `ADMIN_PASSWORD`)
 - Öğrenci kaydı varsayılan olarak kapalı: `STUDENT_SIGNUP_ENABLED=false`
-- Kayıt, giriş, KVKK/veli e-postası, opsiyonel sınıf kodu
+- Veli onayı `PENDING` başlar; onay e-postası ve rapor akışı Faz 7 kapsamında
+- Kayıt, giriş, KVKK/veli bilgisi (ad, yakınlık, e-posta, telefon) ve opsiyonel sınıf kodu
+- `Guardian`, `GuardianReport`, `ReportLink` şema temeli; rapor üretimi Faz 7'de
 - Karşılama akışı: seviye, ders, ajan adı/avatar
 - Korumalı öğrenci ana sayfası, ders ağacı, profil ve notlar ekranları
 - Admin ve öğretmen için güvenli rol landing sayfaları
@@ -96,6 +98,7 @@ Uygulama `app:3000` üzerinde çalışır; Caddy `ders.zk.net.tr` için otomatik
 - Üretimde `AUTH_URL=https://ders.zk.net.tr` kullanılmalı.
 - Öğrenci kaydı varsayılan kapalıdır; Faz 2'de admin panelinden yönetilecek.
 - Müfredat seed edilmez; Faz 2'de admin panelinden girilir.
+- Veli raporları Faz 7'de e-posta kuyruğu, imzalı bağlantı ve PDF ile eklenecek.
 
 ## Klasörler
 

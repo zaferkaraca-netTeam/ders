@@ -47,7 +47,10 @@ describe("auth form şemaları", () => {
       name: "Ayşe",
       email: "Ayse@Example.com",
       password: "12345678",
+      guardianName: "Mehmet Yılmaz",
+      guardianRelation: "FATHER",
       guardianEmail: "veli@example.com",
+      guardianPhone: "05550000000",
       classCode: "5A-2K9F",
       kvkk: "on",
     });
