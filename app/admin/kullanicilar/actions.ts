@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/authz";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { sendSetPasswordEmail } from "@/lib/auth-tokens";
-import { normalizeEmail } from "@/lib/email-utils";
+import { canonicalEmail, normalizeEmail } from "@/lib/email-utils";
 
 function back(message: string): never {
   redirect(`/admin/kullanicilar?mesaj=${encodeURIComponent(message)}`);
@@ -98,15 +98,17 @@ export async function deleteUser(formData: FormData) {
 export async function createInternalUser(formData: FormData) {
   const actor = await adminActor();
   const name = String(formData.get("name") || "").trim();
-  const email = normalizeEmail(String(formData.get("email") || ""));
+  const email = canonicalEmail(String(formData.get("email") || ""));
+  const normalizedEmail = normalizeEmail(email);
   const role = String(formData.get("role") || "") as UserRole;
   if (!name || !email || !["TEACHER", "ADMIN"].includes(role)) back("Ad, e-posta ve geçerli rol zorunlu.");
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) back("Bu e-posta zaten kayıtlı.");
+  const existing = await prisma.user.findFirst({ where: { OR: [{ email }, { normalizedEmail }] } });
+  if (existing) back("Bu e-posta (normalleştirilmiş adres dahil) zaten kayıtlı.");
   const user = await prisma.user.create({
     data: {
       name,
       email,
+      normalizedEmail,
       role,
       isActive: true,
       teacherApprovedAt: role === "TEACHER" ? new Date() : null,
@@ -116,6 +118,22 @@ export async function createInternalUser(formData: FormData) {
   await writeAudit({ actorId: actor.id, action: "admin.user.create", entityType: "User", entityId: user.id, after: { email, role } });
   revalidatePath("/admin/kullanicilar");
   back("Kullanıcı oluşturuldu; şifre belirleme bağlantısı gönderildi.");
+}
+
+export async function updateUserEmail(formData: FormData) {
+  const actor = await adminActor();
+  const userId = String(formData.get("userId") || "");
+  const email = canonicalEmail(String(formData.get("email") || ""));
+  const normalizedEmail = normalizeEmail(email);
+  if (!userId || !email || !email.includes("@")) back("Geçerli e-posta zorunlu.");
+  const before = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, normalizedEmail: true } });
+  if (!before) back("Kullanıcı bulunamadı.");
+  const clash = await prisma.user.findFirst({ where: { id: { not: userId }, OR: [{ email }, { normalizedEmail }] }, select: { email: true } });
+  if (clash) back("Bu e-posta (normalleştirilmiş adres dahil) başka hesapta kullanılıyor.");
+  await prisma.user.update({ where: { id: userId }, data: { email, normalizedEmail } });
+  await writeAudit({ actorId: actor.id, action: "admin.user.email_change", entityType: "User", entityId: userId, before, after: { email, normalizedEmail } });
+  revalidatePath("/admin/kullanicilar");
+  back("E-posta güncellendi.");
 }
 
 export async function approveStudentRegistration(formData: FormData) {

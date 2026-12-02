@@ -11,7 +11,7 @@ import { consumeRateLimits, MINUTE } from "@/lib/rate-limit";
 import { verifyTurnstile, turnstileRequiredInProduction } from "@/lib/turnstile";
 import { createToken, hashToken } from "@/lib/tokens";
 import { sendGuardianConsentEmailForGuardian } from "@/lib/guardian";
-import { normalizeEmail } from "@/lib/email-utils";
+import { canonicalEmail, normalizeEmail } from "@/lib/email-utils";
 import { loginSchema, registerSchema } from "@/lib/validation/auth";
 
 export type AuthFormState = { error?: string };
@@ -40,7 +40,8 @@ export async function registerAction(
     return { error: parsed.error.issues[0]?.message ?? "Formu kontrol et." };
   }
 
-  const { name, email, password, guardianName, guardianRelation, guardianEmail, guardianPhone, classCode } = parsed.data;
+  const { name, password, guardianName, guardianRelation, guardianEmail, guardianPhone, classCode } = parsed.data;
+  const email = canonicalEmail(parsed.data.email);
   const normalizedCode = classCode?.trim().toUpperCase() || null;
   const ip = await getRequestIp();
 
@@ -66,6 +67,8 @@ export async function registerAction(
 
   const normalizedStudentEmail = normalizeEmail(email);
   const normalizedGuardianEmail = normalizeEmail(guardianEmail);
+  const existingStudent = await prisma.user.findFirst({ where: { OR: [{ email }, { normalizedEmail: normalizedStudentEmail }] }, select: { id: true } });
+  if (existingStudent) return { error: "Bu e-posta ile zaten bir hesap var." };
   if (normalizedStudentEmail === normalizedGuardianEmail) {
     return { error: "Veli e-postası öğrencinin kendi e-postası olamaz." };
   }
@@ -82,6 +85,7 @@ export async function registerAction(
         data: {
           name,
           email,
+          normalizedEmail: normalizedStudentEmail,
           passwordHash: await hash(password, 12),
           role: "STUDENT",
           isActive: true,

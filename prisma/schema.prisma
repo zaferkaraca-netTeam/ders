@@ -200,6 +200,20 @@ model TymmSyncJob {
   updatedAt  DateTime      @updatedAt
 }
 
+model TymmChange {
+  id         String    @id @default(cuid())
+  jobId      String
+  changeType String
+  entityType String
+  entityKey  String
+  payload    Json?
+  createdAt  DateTime  @default(now())
+  appliedAt  DateTime?
+
+  @@index([jobId, changeType])
+  @@index([jobId, entityType])
+}
+
 model OutcomeTopic {
   id         String   @id @default(cuid())
   outcomeId  String
@@ -385,6 +399,7 @@ model User {
   id                String    @id @default(cuid())
   name              String?
   email             String?   @unique
+  normalizedEmail   String?   @unique
   emailVerified     DateTime?
   image             String?
   passwordHash      String?
@@ -498,12 +513,14 @@ model StudentSubject {
 }
 
 model Subject {
-  id          String        @id @default(cuid())
-  levelId     String
-  slug        String
-  name        String
-  description String?
-  status      ContentStatus @default(DRAFT)
+  id            String        @id @default(cuid())
+  levelId       String
+  slug          String
+  sourceSlug    String?
+  sourceClassId String?
+  name          String
+  description   String?
+  status        ContentStatus @default(DRAFT)
 
   level              Level               @relation(fields: [levelId], references: [id], onDelete: Restrict)
   units              Unit[]
@@ -518,18 +535,25 @@ model Subject {
 }
 
 model Unit {
-  id        String        @id @default(cuid())
-  subjectId String
-  title     String
-  order     Int
-  status    ContentStatus @default(DRAFT)
+  id              String        @id @default(cuid())
+  subjectId       String
+  sourceId        String?
+  title           String
+  order           Int
+  lessonHours     Int?
+  keyConcepts     Json?
+  generalizations Json?
+  skillCodes      Json?
+  evidenceTypes   Json?
+  sourceUrl       String?
+  status          ContentStatus @default(DRAFT)
 
   subject  Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   topics   Topic[]
   outcomes Outcome[]
 
-  @@unique([subjectId, order])
-  @@index([subjectId])
+  @@unique([subjectId, sourceId])
+  @@index([subjectId, order])
 }
 
 model Topic {
@@ -553,8 +577,7 @@ model Topic {
   questionSets       QuestionSet[]
   extractedQuestions ExtractedQuestion[]
 
-  @@unique([unitId, order])
-  @@index([unitId])
+  @@index([unitId, order])
 }
 
 model Outcome {
@@ -571,14 +594,30 @@ model Outcome {
   unit               Unit?               @relation(fields: [unitId], references: [id], onDelete: Cascade)
   subject            Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   outcomeTopics      OutcomeTopic[]
+  components         OutcomeComponent[]
   questions          Question[]
   masteries          OutcomeMastery[]
   extractedQuestions ExtractedQuestion[]
 
-  @@index([subjectId, unitId, code])
+  @@unique([unitId, code])
+  @@index([subjectId, code])
   @@index([topicId])
   @@index([unitId])
   @@index([subjectId])
+}
+
+model OutcomeComponent {
+  id          String @id @default(cuid())
+  outcomeId   String
+  letter      String
+  description String @db.Text
+  order       Int    @default(0)
+
+  outcome   Outcome    @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([outcomeId, letter])
+  @@index([outcomeId, order])
 }
 
 // ── Öğrenci içerikleri ─────────────────────────────────────────────────────
@@ -635,12 +674,15 @@ model Question {
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
-  outcome           Outcome            @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
-  extractedQuestion ExtractedQuestion? @relation(fields: [extractedQuestionId], references: [id], onDelete: SetNull)
-  answers           Answer[]
-  setItems          QuestionSetItem[]
+  outcome            Outcome            @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  outcomeComponentId String?
+  outcomeComponent   OutcomeComponent?  @relation(fields: [outcomeComponentId], references: [id], onDelete: SetNull)
+  extractedQuestion  ExtractedQuestion? @relation(fields: [extractedQuestionId], references: [id], onDelete: SetNull)
+  answers            Answer[]
+  setItems           QuestionSetItem[]
 
   @@index([outcomeId, difficulty, type])
+  @@index([outcomeComponentId])
   @@index([status])
   @@index([extractedQuestionId])
 }

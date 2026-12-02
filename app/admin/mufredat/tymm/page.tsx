@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { startTymmImport } from "./actions";
+import { applyTymmChanges, startTymmImport } from "./actions";
 import { TymmImportButton } from "@/components/admin/TymmImportButton";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +18,18 @@ export default async function TymmPage({
   searchParams: Promise<{ mesaj?: string }>;
 }) {
   const { mesaj } = await searchParams;
+  await prisma.$executeRaw`UPDATE "TymmSyncJob" SET status = 'FAILED', "finishedAt" = NOW(), message = '30 dakika güncellenmediği için durduruldu.' WHERE status IN ('PENDING', 'RUNNING') AND "updatedAt" < NOW() - INTERVAL '30 minutes'`;
   const jobs = await prisma.tymmSyncJob.findMany({ orderBy: { createdAt: "desc" }, take: 20 });
   const running = jobs.some((job) => job.status === "PENDING" || job.status === "RUNNING");
+  const changeRows = jobs.length
+    ? await prisma.tymmChange.groupBy({ by: ["jobId", "changeType"], where: { jobId: { in: jobs.map((job) => job.id) }, appliedAt: null }, _count: { _all: true } })
+    : [];
+  const changeMap = new Map<string, Record<string, number>>();
+  for (const row of changeRows) {
+    const item = changeMap.get(row.jobId) || {};
+    item[row.changeType] = row._count._all;
+    changeMap.set(row.jobId, item);
+  }
 
   return (
     <div className="space-y-5">
@@ -29,7 +39,7 @@ export default async function TymmPage({
           <Link className="text-sm font-bold text-[var(--brand)]" href="/admin/mufredat">← Müfredat</Link>
           <h1 className="mt-1 text-2xl font-black">MEB Katalog Eşitleme</h1>
           <p className="mt-1 text-sm muted">
-            TYMM verisini içe aktarır. Tüm içerik taslak olarak gelir; yayın ayrı bir adımdır.
+            Yeniden içe aktarma doğrudan yazmaz; yeni/değişen/kaldırılan kayıtları gösterir. Onay verince uygular.
           </p>
         </div>
         <form action={startTymmImport}>
@@ -47,7 +57,9 @@ export default async function TymmPage({
               <th className="p-2">Tarih</th>
               <th className="p-2">Durum</th>
               <th className="p-2">İlerleme</th>
+              <th className="p-2">Değişiklik</th>
               <th className="p-2">Mesaj</th>
+              <th className="p-2" />
             </tr>
           </thead>
           <tbody>
@@ -56,10 +68,21 @@ export default async function TymmPage({
                 <td className="p-2">{job.createdAt.toLocaleString("tr-TR")}</td>
                 <td className="p-2 font-bold">{STATUS[job.status] || job.status}</td>
                 <td className="p-2">{job.processed} / {job.total}</td>
+                <td className="p-2 text-xs">
+                  {(() => { const item = changeMap.get(job.id); return item ? `Yeni ${item.NEW || 0} · Değişen ${item.UPDATED || 0} · Kaldırılan ${item.REMOVED || 0}` : "—"; })()}
+                </td>
                 <td className="max-w-xl p-2 text-xs whitespace-pre-wrap">{job.message || "—"}</td>
+                <td className="p-2">
+                  {changeMap.has(job.id) ? (
+                    <form action={applyTymmChanges}>
+                      <input type="hidden" name="jobId" value={job.id} />
+                      <button className="btn !px-2 !py-1 text-xs" type="submit">Onayla ve uygula</button>
+                    </form>
+                  ) : null}
+                </td>
               </tr>
             ))}
-            {jobs.length === 0 ? <tr><td className="p-2 muted" colSpan={4}>Henüz iş yok.</td></tr> : null}
+            {jobs.length === 0 ? <tr><td className="p-2 muted" colSpan={6}>Henüz iş yok.</td></tr> : null}
           </tbody>
         </table>
       </section>

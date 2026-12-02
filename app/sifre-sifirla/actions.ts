@@ -3,13 +3,13 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { sendSetPasswordEmail } from "@/lib/auth-tokens";
-import { normalizeEmail } from "@/lib/email-utils";
+import { canonicalEmail } from "@/lib/email-utils";
 import { getRequestIp } from "@/lib/request-ip";
 import { consumeRateLimits, MINUTE } from "@/lib/rate-limit";
 import { verifyTurnstile } from "@/lib/turnstile";
 
 export async function requestPasswordReset(formData: FormData) {
-  const email = normalizeEmail(String(formData.get("email") || ""));
+  const email = canonicalEmail(String(formData.get("email") || ""));
   const ip = await getRequestIp();
   if (!(await verifyTurnstile(formData.get("cf-turnstile-response")))) {
     redirect("/sifre-sifirla?mesaj=gonderildi");

@@ -68,8 +68,8 @@ async function preview(bundle: ImportBundle, systemId: string): Promise<ImportCo
       continue;
     }
     for (const unitData of subjectData.units) {
-      const unit = await prisma.unit.findUnique({
-        where: { subjectId_order: { subjectId: subject.id, order: unitData.order } },
+      const unit = await prisma.unit.findFirst({
+        where: { subjectId: subject.id, order: unitData.order },
         select: { id: true },
       });
       if (unit) counts.units.updated += 1; else counts.units.added += 1;
@@ -79,8 +79,8 @@ async function preview(bundle: ImportBundle, systemId: string): Promise<ImportCo
         continue;
       }
       for (const topicData of unitData.topics) {
-        const topic = await prisma.topic.findUnique({
-          where: { unitId_order: { unitId: unit.id, order: topicData.order } },
+        const topic = await prisma.topic.findFirst({
+          where: { unitId: unit.id, order: topicData.order },
           select: { id: true },
         });
         if (topic) counts.topics.updated += 1; else counts.topics.added += 1;
@@ -132,17 +132,15 @@ export async function importCurriculumAction(formData: FormData) {
         create: { levelId: level.id, slug: subjectData.slug, name: subjectData.name, description: subjectData.description || null, status: "DRAFT" },
       });
       for (const unitData of subjectData.units) {
-        const unit = await tx.unit.upsert({
-          where: { subjectId_order: { subjectId: subject.id, order: unitData.order } },
-          update: { title: unitData.title },
-          create: { subjectId: subject.id, title: unitData.title, order: unitData.order, status: "DRAFT" },
-        });
+        const existingUnit = await tx.unit.findFirst({ where: { subjectId: subject.id, order: unitData.order }, select: { id: true } });
+        const unit = existingUnit
+          ? await tx.unit.update({ where: { id: existingUnit.id }, data: { title: unitData.title } })
+          : await tx.unit.create({ data: { subjectId: subject.id, title: unitData.title, order: unitData.order, status: "DRAFT" } });
         for (const topicData of unitData.topics) {
-          const topic = await tx.topic.upsert({
-            where: { unitId_order: { unitId: unit.id, order: topicData.order } },
-            update: { title: topicData.title },
-            create: { unitId: unit.id, title: topicData.title, order: topicData.order, status: "DRAFT" },
-          });
+          const existingTopic = await tx.topic.findFirst({ where: { unitId: unit.id, order: topicData.order }, select: { id: true } });
+          const topic = existingTopic
+            ? await tx.topic.update({ where: { id: existingTopic.id }, data: { title: topicData.title } })
+            : await tx.topic.create({ data: { unitId: unit.id, title: topicData.title, order: topicData.order, status: "DRAFT" } });
           for (const outcome of topicData.outcomes) {
             const existing = await tx.outcome.findFirst({ where: { subjectId: subject.id, unitId: unit.id, code: outcome.code }, select: { id: true } });
             if (existing) {

@@ -65,7 +65,10 @@ export default async function AdminCurriculumPage({
           <h1 className="text-2xl font-black">Müfredat</h1>
           <p className="mt-1 text-sm muted">Seviye → Ders → Ünite → Konu → Kazanım. Öğrenci yalnızca yayında içeriği görür.</p>
         </div>
-        <Link className="btn btn-ghost" href="/admin/mufredat/ice-aktar">JSON / CSV içe aktar</Link>
+        <div className="flex gap-2">
+          <Link className="btn btn-ghost" href="/admin/mufredat/ice-aktar">JSON / CSV içe aktar</Link>
+          <Link className="btn btn-ghost" href="/admin/mufredat/toplu-yayin">Toplu yayın</Link>
+        </div>
       </div>
 
       {mesaj ? <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{mesaj}</p> : null}

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { approveStudentRegistration, approveTeacher, createInternalUser, deleteUser, toggleUserActive, updateUserRole } from "./actions";
+import { approveStudentRegistration, approveTeacher, createInternalUser, deleteUser, toggleUserActive, updateUserEmail, updateUserRole } from "./actions";
 
 const ROLE_LABEL: Record<string, string> = { ADMIN: "Yönetici", TEACHER: "Öğretmen", STUDENT: "Öğrenci" };
 const CONSENT_LABEL: Record<string, string> = { PENDING: "Bekliyor", APPROVED: "Onaylı", REJECTED: "Reddedildi" };
@@ -72,6 +72,11 @@ export default async function AdminUsersPage({
                   <td className="p-3">
                     <p className="font-bold">{user.name || "—"}</p>
                     <p className="text-xs muted">{user.email}</p>
+                    <form action={updateUserEmail} className="mt-1 flex items-center gap-1">
+                      <input type="hidden" name="userId" value={user.id} />
+                      <input name="email" type="email" defaultValue={user.email || ""} className="input !w-56 !p-1 text-xs" required />
+                      <button className="btn btn-ghost !px-2 !py-1 text-xs" type="submit">E-postayı düzelt</button>
+                    </form>
                   </td>
                   <td className="p-3">
                     <form action={updateUserRole} className="flex items-center gap-2">

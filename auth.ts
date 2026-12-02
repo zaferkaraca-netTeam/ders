@@ -7,6 +7,7 @@ import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { loginSchema } from "@/lib/validation/auth";
 import { getStudentSignupEnabled } from "@/lib/settings";
+import { canonicalEmail, normalizeEmail } from "@/lib/email-utils";
 
 const providers: NextAuthConfig["providers"] = [
   Credentials({
@@ -59,6 +60,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   secret: process.env.AUTH_SECRET,
   events: {
+    async createUser({ user }) {
+      if (user.email) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { email: canonicalEmail(user.email), normalizedEmail: normalizeEmail(user.email) },
+        }).catch(() => undefined);
+      }
+    },
     async signIn({ user }) {
       if (user.id) {
         await prisma.user.update({
@@ -72,8 +81,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async signIn({ user, account }) {
       if (account?.provider !== "google") return true;
       if (!user.email) return false;
-      const existing = await prisma.user.findUnique({ where: { email: user.email }, select: { isActive: true } });
+      const existing = await prisma.user.findUnique({ where: { email: canonicalEmail(user.email) }, select: { isActive: true } });
       if (existing) return existing.isActive;
+      const normalizedClash = await prisma.user.findFirst({ where: { normalizedEmail: normalizeEmail(user.email), id: { not: user.id } }, select: { id: true } });
+      if (normalizedClash) return false;
       return getStudentSignupEnabled();
     },
     async jwt({ token, user }) {
