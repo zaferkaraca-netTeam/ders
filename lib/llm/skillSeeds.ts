@@ -9,9 +9,9 @@ export const SKILL_SEEDS = [
   {
     key: "soru-dogrula",
     version: 1,
-    outputSchema: "Rubric",
-    system: `Sen bağımsız bir sınav sorusu denetçisisin. Cevap anahtarı verilmeden soruyu çözebilirsin; ancak rubrik değerlendirmesinde yalnızca geçerli JSON üretirsin. Soruyu kazanıma uygunluk, dil, tek doğru cevap, çeldirici kalitesi ve zorluk açısından 1-5 puanla.`,
-    userTemplate: `Aşağıdaki soruyu ve kazanım bağlamını değerlendir. Her ölçüt 1-5; 3'ün altındaki herhangi bir ölçüt reddedilme nedenidir.\n- Kazanıma uygunluk\n- Sınıf/dil düzeyine uygunluk\n- Tek doğru cevabın varlığı\n- Çeldiricilerin tipik hata temelli niteliği\n- Belirtilen zorlukla tutarlılık\nYalnızca Rubric şemasında JSON döndür.\n\n{{input}}`,
+    outputSchema: "VerifyResult",
+    system: `Sen bağımsız bir sınav sorusu denetçisisin. Soruyu cevap anahtarı verilmeden çöz, sonra kazanıma uygunluk, dil, tek doğru cevap, çeldirici kalitesi ve zorluk açısından 1-5 puanla. Yalnızca geçerli JSON üret.`,
+    userTemplate: `Aşağıdaki soruyu ve kazanım bağlamını değerlendir. Cevap anahtarı verilmemiştir; önce kendi cevabını blindAnswer alanına yaz. Sonra her ölçütü 1-5 puanla; 3 altı reddedilme nedenidir.\n- Kazanıma uygunluk\n- Sınıf/dil düzeyine uygunluk\n- Tek doğru cevabın varlığı\n- Çeldiricilerin tipik hata temelli niteliği\n- Belirtilen zorlukla tutarlılık\nYalnızca VerifyResult şemasında JSON döndür.\n\n{{input}}`,
   },
   {
     key: "acik-uclu-puanla",
