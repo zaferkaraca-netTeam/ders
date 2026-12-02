@@ -405,6 +405,17 @@ function dedupeOutcomes(outcomes: ParsedOutcome[]): { outcomes: ParsedOutcome[];
     seen.add(key);
     unique.push(outcome);
   }
+  const usedCodes = new Map<string, number>();
+  for (const outcome of unique) {
+    const baseCode = outcome.code;
+    const count = (usedCodes.get(baseCode) || 0) + 1;
+    usedCodes.set(baseCode, count);
+    if (count > 1) {
+      outcome.code = `${baseCode}-${count}`;
+      outcome.codeGenerated = true;
+      if (outcome.externalKey) outcome.externalKey = `${outcome.externalKey}-${count}`;
+    }
+  }
   return { outcomes: unique, duplicates };
 }
 
