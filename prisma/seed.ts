@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { SKILL_SEEDS } from "../lib/llm/skillSeeds";
 
 const prisma = new PrismaClient();
 
@@ -34,6 +35,23 @@ async function main() {
     },
   });
 
+  for (const seed of SKILL_SEEDS) {
+    const existing = await prisma.skillPrompt.findUnique({ where: { key_version: { key: seed.key, version: seed.version } } });
+    if (!existing) {
+      await prisma.skillPrompt.create({ data: { ...seed, active: true, createdById: admin.id } });
+    }
+  }
+  const defaults: Record<string, unknown> = {
+    LLM_DAILY_BUDGET_USD: 5,
+    LLM_INPUT_PRICE_PER_MTOK: 0.15,
+    LLM_OUTPUT_PRICE_PER_MTOK: 0.60,
+    LLM_MAX_CONCURRENCY: 2,
+    LLM_MAX_CALLS_PER_MINUTE: 30,
+    LLM_NUMERIC_ANSWERS: true,
+  };
+  for (const [key, value] of Object.entries(defaults)) {
+    await prisma.appSetting.upsert({ where: { key }, update: {}, create: { key, value: value as never } });
+  }
   console.log(`Admin hazır: ${admin.email} (${admin.id})`);
 }
 

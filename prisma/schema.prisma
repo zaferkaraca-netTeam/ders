@@ -420,6 +420,7 @@ model User {
   appSettings     AppSetting[]
   usageLogs       UsageLog[]
   actionTokens    ActionToken[]
+  skillPrompts    SkillPrompt[]
 }
 
 model Account {
@@ -849,15 +850,62 @@ model ChatMessage {
   @@index([sessionId, createdAt])
 }
 
+enum JobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+model SkillPrompt {
+  id           String   @id @default(cuid())
+  key          String
+  version      Int
+  system       String   @db.Text
+  userTemplate String   @db.Text
+  outputSchema String
+  active       Boolean  @default(false)
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([key, version])
+  @@index([key, active])
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  payload     Json
+  status      JobStatus @default(PENDING)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  error       String?   @db.Text
+  result      Json?
+  lockedAt    DateTime?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([lockedAt])
+}
+
 model UsageLog {
   id               String   @id @default(cuid())
   userId           String?
   profileId        String?
   kind             String
+  skill            String?
+  skillVersion     Int?
   model            String?
   promptTokens     Int      @default(0)
   completionTokens Int      @default(0)
   cost             Decimal  @default(0) @db.Decimal(12, 6)
+  durationMs       Int?
+  success          Boolean  @default(true)
   metadata         Json?
   createdAt        DateTime @default(now())
 
