@@ -9,7 +9,9 @@ const NAV = [
   { href: "/admin/kullanicilar", label: "Kullanıcılar" },
   { href: "/admin/siniflar", label: "Sınıflar" },
   { href: "/admin/mufredat", label: "Müfredat" },
+  { href: "/admin/seviyeler", label: "Seviyeler" },
   { href: "/admin/kayitlar", label: "Kayıtlar" },
+  { href: "/admin/ayarlar", label: "Ayarlar" },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

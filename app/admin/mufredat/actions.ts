@@ -43,15 +43,15 @@ async function actorId() {
 
 export async function createSubject(formData: FormData) {
   const actor = await actorId();
-  const level = text(formData, "level");
+  const levelId = text(formData, "levelId");
   const name = text(formData, "name");
   const slug = slugify(text(formData, "slug") || name);
-  if (!level || !name || !slug) back("Seviye, ders adı ve slug zorunlu.", true);
+  if (!levelId || !name || !slug) back("Seviye, ders adı ve slug zorunlu.", true);
   try {
     const subject = await prisma.subject.create({
-      data: { level, name, slug, description: text(formData, "description") || null, status: status(formData) },
+      data: { levelId, name, slug, description: text(formData, "description") || null, status: status(formData) },
     });
-    await writeAudit({ actorId: actor, action: "admin.curriculum.subject.create", entityType: "Subject", entityId: subject.id, after: { level, name, slug } });
+    await writeAudit({ actorId: actor, action: "admin.curriculum.subject.create", entityType: "Subject", entityId: subject.id, after: { levelId, name, slug } });
   } catch {
     back("Ders oluşturulamadı; slug bu seviyede zaten var olabilir.", true);
   }
@@ -62,13 +62,13 @@ export async function createSubject(formData: FormData) {
 export async function updateSubject(formData: FormData) {
   const actor = await actorId();
   const id = text(formData, "id");
-  const before = await prisma.subject.findUnique({ where: { id }, select: { name: true, level: true, status: true } });
+  const before = await prisma.subject.findUnique({ where: { id }, select: { name: true, levelId: true, status: true } });
   if (!before) back("Ders bulunamadı.", true);
   await prisma.subject.update({
     where: { id },
     data: {
       name: text(formData, "name") || before.name,
-      level: text(formData, "level") || before.level,
+      levelId: text(formData, "levelId") || before.levelId,
       status: status(formData),
       description: text(formData, "description") || null,
     },
@@ -81,7 +81,7 @@ export async function updateSubject(formData: FormData) {
 export async function deleteSubject(formData: FormData) {
   const actor = await actorId();
   const id = text(formData, "id");
-  const before = await prisma.subject.findUnique({ where: { id }, select: { name: true, level: true } });
+  const before = await prisma.subject.findUnique({ where: { id }, select: { name: true, levelId: true } });
   if (!before) back("Ders bulunamadı.", true);
   await prisma.subject.delete({ where: { id } });
   await writeAudit({ actorId: actor, action: "admin.curriculum.subject.delete", entityType: "Subject", entityId: id, before });

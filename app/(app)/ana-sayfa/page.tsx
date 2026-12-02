@@ -3,7 +3,7 @@ import { requireStudentProfile } from "@/lib/student";
 
 export default async function HomePage() {
   const { session, profile } = await requireStudentProfile();
-  const subjects = profile.subjects.map((item) => item.subject);
+  const subjects = profile.subjects.map((item) => item.subject).filter((subject) => subject.status === "PUBLISHED" && subject.level.status === "PUBLISHED");
 
   return (
     <div className="space-y-6">
@@ -13,7 +13,7 @@ export default async function HomePage() {
           Merhaba {session.user.name?.split(" ")[0] || "arkadaş"}! Ben {profile.agentName}.
         </h1>
         <p className="mt-2 max-w-2xl text-sm muted">
-          {profile.level} seviyesinde derslerde birlikte çalışacağız. Önce bir ders seç, konuyu
+          {profile.level?.name || "Seviye seçilmedi"} seviyesinde derslerde birlikte çalışacağız. Önce bir ders seç, konuyu
           adım adım konuşalım; sonra sorularla pekiştirelim.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">

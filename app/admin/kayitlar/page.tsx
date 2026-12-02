@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 export default async function AdminRecordsPage() {
   const [audit, usage] = await Promise.all([
     prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 80 }),
-    prisma.usageLog.findMany({ orderBy: { createdAt: "desc" }, take: 80, include: { profile: { include: { user: { select: { email: true } } } } } }),
+    prisma.usageLog.findMany({ orderBy: { createdAt: "desc" }, take: 80, include: { user: { select: { email: true } }, profile: { include: { user: { select: { email: true } } } } } }),
   ]);
 
   return (
@@ -45,7 +45,7 @@ export default async function AdminRecordsPage() {
             {usage.map((row) => (
               <tr key={row.id}>
                 <td className="p-3 whitespace-nowrap">{row.createdAt.toLocaleString("tr-TR")}</td>
-                <td className="p-3">{row.profile.user.email}</td>
+                <td className="p-3">{row.user?.email || row.profile?.user.email || "sistem"}</td>
                 <td className="p-3">{row.kind}</td>
                 <td className="p-3">{row.promptTokens + row.completionTokens}</td>
                 <td className="p-3">${Number(row.cost).toFixed(4)}</td>

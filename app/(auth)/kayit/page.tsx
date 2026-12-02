@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { RegisterForm } from "@/components/auth/RegisterForm";
-import { studentSignupEnabled } from "@/lib/flags";
+import { getStudentSignupEnabled } from "@/lib/flags";
 
 export default async function RegisterPage() {
   const session = await auth();
   if (session?.user) redirect("/");
 
-  if (!studentSignupEnabled()) {
+  if (!await getStudentSignupEnabled()) {
     return (
       <div className="space-y-3">
         <h2 className="text-xl font-black">Öğrenci kaydı kapalı</h2>

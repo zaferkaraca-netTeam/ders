@@ -5,6 +5,7 @@ export default async function AdminClassroomsPage() {
     orderBy: { createdAt: "desc" },
     include: {
       teacher: { select: { name: true, email: true } },
+      level: true,
       _count: { select: { enrollments: true } },
     },
     take: 100,
@@ -31,7 +32,7 @@ export default async function AdminClassroomsPage() {
             {classrooms.map((classroom) => (
               <tr key={classroom.id}>
                 <td className="p-3 font-bold">{classroom.name}</td>
-                <td className="p-3">{classroom.level}</td>
+                <td className="p-3">{classroom.level.name}</td>
                 <td className="p-3">
                   <p className="font-bold">{classroom.teacher.name || "—"}</p>
                   <p className="text-xs muted">{classroom.teacher.email}</p>

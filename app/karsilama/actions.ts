@@ -2,10 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { GuardianRelation } from "@prisma/client";
 import { requireRole } from "@/lib/authz";
 import { prisma } from "@/lib/db";
-import { writeAudit } from "@/lib/audit";
-import { studentSignupEnabled } from "@/lib/flags";
+import { getStudentSignupEnabled } from "@/lib/flags";
+import { sendGuardianConsentForStudent } from "@/lib/guardian";
+import { getRequestIp } from "@/lib/request-ip";
+import { publishedSubjectWhere } from "@/lib/curriculum";
+import { createToken, hashToken } from "@/lib/tokens";
 import { onboardingSchema } from "@/lib/validation/auth";
 
 export type OnboardingState = { error?: string };
@@ -14,78 +18,117 @@ export async function completeOnboarding(
   _prevState: OnboardingState,
   formData: FormData,
 ): Promise<OnboardingState> {
-  if (!studentSignupEnabled()) {
-    return { error: "Öğrenci alanı şu anda kapalı." };
-  }
+  if (!(await getStudentSignupEnabled())) return { error: "Öğrenci alanı şu anda kapalı." };
   const { user } = await requireRole("STUDENT");
+  const ip = await getRequestIp();
 
   const parsed = onboardingSchema.safeParse({
-    level: formData.get("level"),
+    levelId: formData.get("levelId"),
     subjectIds: formData.getAll("subjectIds"),
     agentName: formData.get("agentName"),
     agentAvatar: formData.get("agentAvatar"),
+    guardianName: formData.get("guardianName") || undefined,
+    guardianRelation: formData.get("guardianRelation") || undefined,
+    guardianEmail: formData.get("guardianEmail") || "",
+    guardianPhone: formData.get("guardianPhone") || "",
+    kvkk: formData.get("kvkk") || undefined,
   });
-
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Seçimlerini kontrol et." };
   }
 
+  const level = await prisma.level.findFirst({
+    where: { id: parsed.data.levelId, status: "PUBLISHED" },
+    select: { id: true, name: true },
+  });
+  if (!level) return { error: "Seçtiğin seviye yayında değil." };
+
   const subjects = await prisma.subject.findMany({
-    where: {
-      id: { in: parsed.data.subjectIds },
-      level: parsed.data.level,
-      status: "PUBLISHED",
-    },
+    where: publishedSubjectWhere({ levelId: level.id, id: { in: parsed.data.subjectIds } }),
     select: { id: true },
   });
-
   if (subjects.length !== parsed.data.subjectIds.length) {
     return { error: "Seçtiğin derslerden biri bu seviyede yayında değil." };
   }
 
   const existing = await prisma.studentProfile.findUnique({
     where: { userId: user.id },
-    select: { id: true, level: true, agentName: true },
+    include: { guardians: true },
   });
 
-  const profile = await prisma.studentProfile.upsert({
-    where: { userId: user.id },
-    update: {
-      level: parsed.data.level,
-      agentName: parsed.data.agentName,
-      agentAvatar: parsed.data.agentAvatar,
-      onboardingCompleted: true,
-    },
-    create: {
-      userId: user.id,
-      level: parsed.data.level,
-      agentName: parsed.data.agentName,
-      agentAvatar: parsed.data.agentAvatar,
-      onboardingCompleted: true,
-    },
-  });
+  if (existing?.guardians.some((g) => g.consentStatus === "APPROVED")) {
+    // already approved; just update level/subjects below
+  } else if (existing?.guardians.length) {
+    return { error: "Veli onayı bekleniyor." };
+  }
 
-  await prisma.studentSubject.deleteMany({ where: { profileId: profile.id } });
-  await prisma.studentSubject.createMany({
-    data: subjects.map((subject) => ({ profileId: profile.id, subjectId: subject.id })),
-    skipDuplicates: true,
-  });
+  const needsGuardian = !existing;
+  if (needsGuardian) {
+    if (parsed.data.kvkk !== "on" || !parsed.data.guardianName || !parsed.data.guardianRelation || !parsed.data.guardianEmail) {
+      return { error: "Veli bilgisi ve KVKK onayı zorunlu." };
+    }
+  }
 
-  await writeAudit({
-    actorId: user.id,
-    action: "student.onboarding.complete",
-    entityType: "StudentProfile",
-    entityId: profile.id,
-    before: existing
-      ? { level: existing.level, agentName: existing.agentName }
-      : undefined,
-    after: {
-      level: profile.level,
-      agentName: profile.agentName,
-      subjectIds: subjects.map((subject) => subject.id),
-    },
+  const consentToken = needsGuardian ? createToken() : null;
+  const subscriptionToken = needsGuardian ? createToken() : null;
+
+  const profile = await prisma.$transaction(async (tx) => {
+    const saved = existing
+      ? await tx.studentProfile.update({
+          where: { id: existing.id },
+          data: {
+            levelId: level.id,
+            agentName: parsed.data.agentName,
+            agentAvatar: parsed.data.agentAvatar,
+            onboardingCompleted: true,
+          },
+        })
+      : await tx.studentProfile.create({
+          data: {
+            userId: user.id,
+            levelId: level.id,
+            agentName: parsed.data.agentName,
+            agentAvatar: parsed.data.agentAvatar,
+            kvkkAcceptedAt: new Date(),
+            onboardingCompleted: true,
+            guardians: {
+              create: {
+                fullName: parsed.data.guardianName!,
+                relation: parsed.data.guardianRelation as GuardianRelation,
+                email: parsed.data.guardianEmail!,
+                phone: parsed.data.guardianPhone || null,
+                consentTokenHash: hashToken(consentToken!),
+                consentTokenExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+                subscriptionTokenHash: hashToken(subscriptionToken!),
+              },
+            },
+          },
+          include: { guardians: true },
+        });
+
+    await tx.studentSubject.deleteMany({ where: { profileId: saved.id } });
+    await tx.studentSubject.createMany({
+      data: subjects.map((subject) => ({ profileId: saved.id, subjectId: subject.id })),
+      skipDuplicates: true,
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "student.onboarding.complete",
+        entityType: "StudentProfile",
+        entityId: saved.id,
+        ip,
+        after: { levelId: level.id, subjectIds: subjects.map((s) => s.id) },
+      },
+    });
+    return saved;
   });
 
   revalidatePath("/ana-sayfa");
+  if (needsGuardian) {
+    await sendGuardianConsentForStudent(profile.id).catch((error) => console.error("guardian_consent_email_failed", error));
+    redirect("/veli-onayi-bekleniyor");
+  }
+
   redirect("/ana-sayfa");
 }

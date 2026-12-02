@@ -25,11 +25,16 @@ export async function importCurriculumAction(formData: FormData) {
   const summary = summarizeBundle(bundle);
   await prisma.$transaction(async (tx) => {
     for (const subjectData of bundle.subjects) {
+      const level = await tx.level.upsert({
+        where: { name: subjectData.level },
+        update: {},
+        create: { name: subjectData.level, order: 0, status: "DRAFT" },
+      });
       const subject = await tx.subject.upsert({
-        where: { level_slug: { level: subjectData.level, slug: subjectData.slug } },
+        where: { levelId_slug: { levelId: level.id, slug: subjectData.slug } },
         update: { name: subjectData.name, description: subjectData.description || null },
         create: {
-          level: subjectData.level,
+          levelId: level.id,
           slug: subjectData.slug,
           name: subjectData.name,
           description: subjectData.description || null,

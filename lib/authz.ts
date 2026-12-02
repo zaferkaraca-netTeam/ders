@@ -14,8 +14,28 @@ export async function requireRole(...roles: UserRole[]) {
   });
 
   if (!user || !user.isActive) redirect("/giris?pasif=1");
-
   if (!roles.includes(user.role)) redirect(roleHome(user.role));
 
   return { session, user };
+}
+
+export async function requireApprovedTeacher() {
+  const result = await requireRole("TEACHER");
+  if (!result.user.teacherApprovedAt) redirect("/ogretmen/bekliyor");
+  return result;
+}
+
+export async function canManageCurriculumSubject(userId: string, subjectId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  });
+  if (!user) return false;
+  if (user.role === "ADMIN") return true;
+  if (user.role !== "TEACHER") return false;
+  const assignment = await prisma.teacherSubject.findUnique({
+    where: { teacherId_subjectId: { teacherId: userId, subjectId } },
+    select: { teacherId: true },
+  });
+  return Boolean(assignment);
 }

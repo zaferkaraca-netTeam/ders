@@ -10,8 +10,14 @@ export function isStaff(role: UserRole | null | undefined): boolean {
   return role === "ADMIN" || role === "TEACHER";
 }
 
-export function canManageCurriculum(role: UserRole | null | undefined): boolean {
-  return isStaff(role);
+export function canManageCurriculum(
+  role: UserRole | null | undefined,
+  teacherSubjectIds: string[] = [],
+  subjectId?: string,
+): boolean {
+  if (isAdmin(role)) return true;
+  if (role !== "TEACHER" || !subjectId) return false;
+  return teacherSubjectIds.includes(subjectId);
 }
 
 export function canManageAllUsers(role: UserRole | null | undefined): boolean {

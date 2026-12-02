@@ -4,7 +4,7 @@ import { AppHeader } from "@/components/layout/AppHeader";
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { profile } = await requireStudentProfile();
+  const { profile } = await requireStudentProfile({ allowPendingGuardian: true });
 
   return (
     <div className="min-h-screen">

@@ -6,6 +6,7 @@ import { compare } from "bcryptjs";
 import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { loginSchema } from "@/lib/validation/auth";
+import { getStudentSignupEnabled } from "@/lib/settings";
 
 const providers: NextAuthConfig["providers"] = [
   Credentials({
@@ -68,6 +69,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   callbacks: {
+    async signIn({ user, account }) {
+      if (account?.provider !== "google") return true;
+      if (!user.email) return false;
+      const existing = await prisma.user.findUnique({ where: { email: user.email }, select: { isActive: true } });
+      if (existing) return existing.isActive;
+      return getStudentSignupEnabled();
+    },
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;

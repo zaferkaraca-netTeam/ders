@@ -1,26 +1,37 @@
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/authz";
 import { prisma } from "@/lib/db";
-import { studentSignupEnabled } from "@/lib/flags";
+import { getStudentSignupEnabled } from "@/lib/flags";
 import { OnboardingForm } from "@/components/onboarding/OnboardingForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function OnboardingPage() {
-  if (!studentSignupEnabled()) redirect("/kapali");
+  if (!(await getStudentSignupEnabled())) redirect("/kapali");
 
   const { user } = await requireRole("STUDENT");
-
   const profile = await prisma.studentProfile.findUnique({
     where: { userId: user.id },
+    include: { guardians: true, level: true },
   });
 
+  if (profile?.guardians.length && !profile.guardians.some((g) => g.consentStatus === "APPROVED")) {
+    redirect("/veli-onayi-bekleniyor");
+  }
   if (profile?.onboardingCompleted) redirect("/ana-sayfa");
 
-  const subjects = await prisma.subject.findMany({
-    where: { status: "PUBLISHED" },
-    orderBy: [{ level: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, description: true, level: true },
+  const levels = await prisma.level.findMany({
+    where: { status: "PUBLISHED", subjects: { some: { status: "PUBLISHED" } } },
+    orderBy: [{ order: "asc" }, { name: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      subjects: {
+        where: { status: "PUBLISHED" },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, description: true },
+      },
+    },
   });
 
   return (
@@ -31,10 +42,11 @@ export default async function OnboardingPage() {
         <p className="mt-1 text-sm muted">Seni tanıyalım ve sınıf arkadaşını hazırlayalım.</p>
       </div>
       <OnboardingForm
-        subjects={subjects}
+        levels={levels}
+        needsGuardian={!profile || profile.guardians.length === 0}
+        defaultLevelId={profile?.levelId || ""}
         defaultName={profile?.agentName || "Arkadaş"}
         defaultAvatar={profile?.agentAvatar || "🦊"}
-        defaultLevel={profile?.level === "Belirtilmedi" ? "" : profile?.level || ""}
       />
     </main>
   );

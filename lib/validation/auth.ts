@@ -20,10 +20,15 @@ export const loginSchema = z.object({
 });
 
 export const onboardingSchema = z.object({
-  level: z.string().trim().min(1, "Sınıf seviyesini yaz.").max(40),
+  levelId: z.string().trim().min(1, "Seviye seç."),
   subjectIds: z.array(z.string().min(1)).min(1, "En az bir ders seç."),
   agentName: z.string().trim().min(2, "Arkadaşının adı en az 2 karakter olmalı.").max(24),
   agentAvatar: z.string().trim().min(1).max(8),
+  guardianName: z.string().trim().max(80).optional(),
+  guardianRelation: z.enum(["MOTHER", "FATHER", "OTHER"]).optional(),
+  guardianEmail: z.string().trim().toLowerCase().email("Veli e-postası geçerli olmalı.").optional().or(z.literal("")),
+  guardianPhone: z.string().trim().max(30).optional().or(z.literal("")),
+  kvkk: z.string().optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

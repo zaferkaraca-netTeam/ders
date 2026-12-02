@@ -8,11 +8,11 @@ function csvCell(value: unknown) {
 export async function GET() {
   const session = await auth();
   if (session?.user?.role !== "ADMIN") return new Response("Yetkisiz", { status: 403 });
-  const rows = await prisma.usageLog.findMany({ orderBy: { createdAt: "desc" }, take: 5000, include: { profile: { include: { user: { select: { email: true } } } } } });
+  const rows = await prisma.usageLog.findMany({ orderBy: { createdAt: "desc" }, take: 5000, include: { user: { select: { email: true } }, profile: { include: { user: { select: { email: true } } } } } });
   const lines = [
     ["createdAt", "email", "kind", "model", "promptTokens", "completionTokens", "cost"].map(csvCell).join(","),
     ...rows.map((row) => [
-      row.createdAt.toISOString(), row.profile.user.email, row.kind, row.model, row.promptTokens, row.completionTokens, row.cost,
+      row.createdAt.toISOString(), row.user?.email || row.profile?.user.email || "sistem", row.kind, row.model, row.promptTokens, row.completionTokens, row.cost,
     ].map(csvCell).join(",")),
   ];
   return new Response("\uFEFF" + lines.join("\n"), {

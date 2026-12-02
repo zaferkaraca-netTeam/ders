@@ -1,22 +1,24 @@
 "use server";
 
 import { Prisma } from "@prisma/client";
-import { randomBytes } from "node:crypto";
 import { hash } from "bcryptjs";
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
 import { prisma } from "@/lib/db";
-import { studentSignupEnabled } from "@/lib/flags";
+import { getStudentSignupEnabled } from "@/lib/flags";
+import { getRequestIp } from "@/lib/request-ip";
+import { consumeRateLimit, rateLimitKey } from "@/lib/rate-limit";
+import { createToken, hashToken } from "@/lib/tokens";
+import { sendGuardianConsentEmailForGuardian } from "@/lib/guardian";
 import { loginSchema, registerSchema } from "@/lib/validation/auth";
 
 export type AuthFormState = { error?: string };
-
 
 export async function registerAction(
   _prevState: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  if (!studentSignupEnabled()) {
+  if (!(await getStudentSignupEnabled())) {
     return { error: "Öğrenci kaydı şu anda kapalı. Yönetici açtığında tekrar dene." };
   }
 
@@ -36,17 +38,16 @@ export async function registerAction(
     return { error: parsed.error.issues[0]?.message ?? "Formu kontrol et." };
   }
 
-  const {
-    name,
-    email,
-    password,
-    guardianName,
-    guardianRelation,
-    guardianEmail,
-    guardianPhone,
-    classCode,
-  } = parsed.data;
+  const { name, email, password, guardianName, guardianRelation, guardianEmail, guardianPhone, classCode } = parsed.data;
   const normalizedCode = classCode?.trim().toUpperCase() || null;
+  const ip = await getRequestIp();
+
+  if (!(await consumeRateLimit(rateLimitKey("register", ip, email)))) {
+    return { error: "Çok fazla kayıt denemesi. 15 dakika sonra tekrar dene." };
+  }
+  if (normalizedCode && !(await consumeRateLimit(rateLimitKey("classcode", ip, normalizedCode)))) {
+    return { error: "Çok fazla sınıf kodu denemesi. 15 dakika sonra tekrar dene." };
+  }
 
   const classroom = normalizedCode
     ? await prisma.classroom.findUnique({
@@ -54,10 +55,14 @@ export async function registerAction(
         select: { id: true, isActive: true },
       })
     : null;
-
   if (normalizedCode && (!classroom || !classroom.isActive)) {
     return { error: "Sınıf kodu geçersiz veya pasif." };
   }
+
+  const consentToken = createToken();
+  const subscriptionToken = createToken();
+  const consentTokenHash = hashToken(consentToken);
+  const consentTokenExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -70,7 +75,7 @@ export async function registerAction(
           isActive: true,
           profile: {
             create: {
-              level: "Belirtilmedi",
+              levelId: null,
               agentName: "Arkadaş",
               agentAvatar: "🦊",
               kvkkAcceptedAt: new Date(),
@@ -81,13 +86,15 @@ export async function registerAction(
                   relation: guardianRelation,
                   email: guardianEmail,
                   phone: guardianPhone || null,
-                  subscriptionToken: randomBytes(32).toString("base64url"),
+                  consentTokenHash,
+                  consentTokenExpiresAt,
+                  subscriptionTokenHash: hashToken(subscriptionToken),
                 },
               },
             },
           },
         },
-        include: { profile: true },
+        include: { profile: { include: { guardians: true } } },
       });
 
       if (classroom && user.profile) {
@@ -102,18 +109,20 @@ export async function registerAction(
           action: "user.register",
           entityType: "User",
           entityId: user.id,
-          after: {
-            role: "STUDENT",
-            level: "Belirtilmedi",
-            classroomId: classroom?.id ?? null,
-            hasGuardian: true,
-          },
+          ip,
+          after: { role: "STUDENT", classroomId: classroom?.id ?? null, hasGuardian: true },
         },
       });
 
       return user;
     });
 
+    const guardian = created.profile?.guardians[0];
+    if (guardian) {
+      await sendGuardianConsentEmailForGuardian(guardian.id, created.name || "Öğrenci").catch((error) => {
+        console.error("guardian_consent_email_failed", error);
+      });
+    }
     await signIn("credentials", { email: created.email!, password, redirectTo: "/" });
   } catch (error) {
     if (
@@ -139,9 +148,13 @@ export async function loginAction(
     email: formData.get("email"),
     password: formData.get("password"),
   });
-
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Formu kontrol et." };
+  }
+
+  const ip = await getRequestIp();
+  if (!(await consumeRateLimit(rateLimitKey("login", ip, parsed.data.email)))) {
+    return { error: "Çok fazla giriş denemesi. 15 dakika sonra tekrar dene." };
   }
 
   try {

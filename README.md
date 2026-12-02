@@ -2,7 +2,7 @@
 
 `ders.zk.net.tr` için MEB kazanımlarına göre çalışan, öğrencinin seviyesine uygun yapay zekâ sınıf arkadaşı.
 
-## Durum: Faz 1 (rol ve yetki temeli)
+## Durum: Faz 2 (admin paneli + düzeltme 2)
 
 Tamamlananlar:
 
@@ -12,16 +12,21 @@ Tamamlananlar:
 - `ADMIN | TEACHER | STUDENT` rolleri; sunucu tarafı `requireRole` / `requireStudentProfile` kontrolleri
 - `Classroom`, `Enrollment`, `TeacherSubject` ve `AuditLog` modelleri
 - İlk admin seed'i (`ADMIN_EMAIL`, `ADMIN_PASSWORD`)
-- Öğrenci kaydı varsayılan olarak kapalı: `STUDENT_SIGNUP_ENABLED=false`
+- Öğrenci kaydı veritabanı ayarıyla yönetilir; env varsayılanı `false`
 - Veli onayı `PENDING` başlar; onay e-postası ve rapor akışı Faz 7 kapsamında
 - Kayıt, giriş, KVKK/veli bilgisi (ad, yakınlık, e-posta, telefon) ve opsiyonel sınıf kodu
 - `Guardian`, `GuardianReport`, `ReportLink` şema temeli; rapor üretimi Faz 7'de
 - Karşılama akışı: seviye, ders, ajan adı/avatar
 - Korumalı öğrenci ana sayfası, ders ağacı, profil ve notlar ekranları
-- Admin paneli: durum, kullanıcı/rol yönetimi, öğretmen onayı, sınıf listesi
+- Seviyeler ayrı `Level` tablosunda; admin tarafından yönetilir
+- Admin paneli: durum, kullanıcı/rol yönetimi, öğretmen onayı, sınıf listesi, ayarlar
 - Müfredat ağaç düzenleyici, yayın durumu (Taslak/Yayında/Arşiv), JSON/CSV içe aktarma önizlemesi
+- Öğrenciye yalnızca seviye + ders + ünite + konu zinciri yayındaysa içerik gösterilir
+- Veli kaydı, SHA-256 token, onay e-postası/logu ve veli onay kapısı
+- Veritabanı tabanlı `STUDENT_SIGNUP_ENABLED` (60 sn cache) ve admin aç/kapat
+- IP + e-posta tabanlı istek sınırı (15 dakikada 10 deneme)
 - Denetim/kullanım kayıtları ve CSV dışa aktarma
-- Docker Compose (app + PostgreSQL + Caddy), Dockerfile, Caddyfile
+- Docker Compose (app + PostgreSQL), standalone Dockerfile
 
 Henüz yok: LLM/skills, içerik onay ekranı, öğretmen paneli, soru motoru, sınavlar, PDF/OCR, veli raporları. Bunlar sıradaki fazlarda.
 
@@ -39,7 +44,7 @@ cp .env.example .env
 # ADMIN_EMAIL=admin@ornek.com
 # ADMIN_PASSWORD=guclu-bir-sifre
 # ADMIN_NAME=Sistem Yöneticisi
-# Öğrenci kaydını test etmek için STUDENT_SIGNUP_ENABLED=true yap.
+# Öğrenci kaydı admin panelindeki Ayarlar ekranından açılır.
 
 docker compose up -d db
 npm install
@@ -69,7 +74,9 @@ LLM_API_KEY=
 LLM_MODEL=deepseek-chat
 ```
 
-Google girişi yalnızca `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` doluysa görünür. Öğrenci kaydı `STUDENT_SIGNUP_ENABLED=true` olana kadar kapalıdır.
+Google girişi yalnızca `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` doluysa görünür. Öğrenci kaydı veritabanındaki `STUDENT_SIGNUP_ENABLED` ayarı kapalıysa durur; env değeri yalnızca ilk varsayılandır. Admin `/admin/ayarlar` üzerinden açar.
+
+SMTP boşsa veli onay e-postası gönderilmez; bağlantı sunucu günlüğüne yazılır.
 
 ## Test ve doğrulama
 
@@ -80,9 +87,9 @@ npm run lint
 npm run build
 ```
 
-Faz 1 testleri rol/yetki matrisini ve kayıt/karşılama şemalarını doğrular. Migration'lar geçici PostgreSQL üzerinde uygulanmış, admin seed'i doğrulanmıştır.
+Testler rol/yetki matrisini, yayın görünürlüğünü, token güvenliğini, ayar önbelleğini ve müfredat içe aktarmayı doğrular. `0005` migration’ı mevcut metin seviyelerini `Level` kayıtlarına taşır.
 
-## Docker ile çalıştırma
+## Docker / Cloudflare Tunnel
 
 ```bash
 cp .env.example .env
@@ -90,16 +97,22 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Uygulama `app:3000` üzerinde çalışır; Caddy `ders.zk.net.tr` için otomatik HTTPS yapar. DNS A/AAAA kaydı sunucuya yönlendirilmelidir.
+Uygulama `127.0.0.1:3010` üzerinde çalışır. Cloudflare Tunnel ingress hedefi:
+
+```text
+ders.zk.net.tr -> http://localhost:3010
+```
+
+TLS Cloudflare Tunnel tarafından sonlandırılır; Caddy servisi kaldırıldı.
 
 ## Deploy notları
 
-- Caddy 80/443 portlarını dinler.
+- Docker image Next.js `standalone` çıktısıyla çalışır; başlangıçta `prisma migrate deploy` çalışır.
 - PostgreSQL verisi `postgres_data`, yüklemeler `uploads` volume'unda tutulur.
 - Migration'lar container başlarken `prisma migrate deploy` ile uygulanır.
 - Üretimde `AUTH_URL=https://ders.zk.net.tr` kullanılmalı.
 - Öğrenci kaydı varsayılan kapalıdır; Faz 2'de admin panelinden yönetilecek.
-- Müfredat seed edilmez; Faz 2'de admin panelinden girilir.
+- Müfredat seed edilmez; admin panelinden girilir.
 - Veli raporları Faz 7'de e-posta kuyruğu, imzalı bağlantı ve PDF ile eklenecek.
 
 ## Klasörler

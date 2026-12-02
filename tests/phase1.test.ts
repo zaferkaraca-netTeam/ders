@@ -20,7 +20,8 @@ describe("rol ve yetki matrisi", () => {
   });
 
   it("öğretmen yalnızca kendi sınıfını ve dersini yönetir", () => {
-    expect(canManageCurriculum("TEACHER")).toBe(true);
+    expect(canManageCurriculum("TEACHER", ["subject-1"], "subject-1")).toBe(true);
+    expect(canManageCurriculum("TEACHER", ["subject-2"], "subject-1")).toBe(false);
     expect(canManageAllUsers("TEACHER")).toBe(false);
     expect(canManageClass("TEACHER", "teacher-1", "teacher-1")).toBe(true);
     expect(canManageClass("TEACHER", "teacher-2", "teacher-1")).toBe(false);
@@ -70,7 +71,7 @@ describe("auth form şemaları", () => {
 
   it("onboarding seviye ve en az bir ders ister", () => {
     const result = onboardingSchema.safeParse({
-      level: "",
+      levelId: "",
       subjectIds: [],
       agentName: "Mavi",
       agentAvatar: "🐬",

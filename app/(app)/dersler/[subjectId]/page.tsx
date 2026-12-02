@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireStudentProfile } from "@/lib/student";
+import { publishedSubjectWhere, publishedUnitWhere, publishedTopicWhere, publishedOutcomeWhere } from "@/lib/curriculum";
 
 export default async function SubjectPage({
   params,
@@ -16,18 +17,19 @@ export default async function SubjectPage({
   });
   if (!selection) notFound();
 
-  const subject = await prisma.subject.findUnique({
-    where: { id: subjectId },
+  const subject = await prisma.subject.findFirst({
+    where: publishedSubjectWhere({ id: subjectId }),
     include: {
+      level: true,
       units: {
-        where: { status: "PUBLISHED" },
+        where: publishedUnitWhere(),
         orderBy: { order: "asc" },
         include: {
           topics: {
-            where: { status: "PUBLISHED" },
+            where: publishedTopicWhere(),
             orderBy: { order: "asc" },
             include: {
-              outcomes: { where: { status: "PUBLISHED" }, orderBy: { code: "asc" } },
+              outcomes: { where: publishedOutcomeWhere(), orderBy: { code: "asc" } },
             },
           },
         },
@@ -42,7 +44,7 @@ export default async function SubjectPage({
         <div>
           <Link className="text-sm font-bold text-[var(--brand)]" href="/dersler">← Dersler</Link>
           <h1 className="mt-1 text-2xl font-black">{subject.name}</h1>
-          <p className="text-sm muted">{subject.level} · MEB kazanımları</p>
+          <p className="text-sm muted">{subject.level.name} · MEB kazanımları</p>
         </div>
         <span className="text-4xl" aria-hidden>📘</span>
       </div>

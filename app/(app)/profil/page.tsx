@@ -1,7 +1,7 @@
 import { requireStudentProfile } from "@/lib/student";
 
 export default async function ProfilePage() {
-  const { session, profile } = await requireStudentProfile();
+  const { session, profile } = await requireStudentProfile({ allowPendingGuardian: true });
   const guardian = profile.guardians[0];
   const relationLabel =
     guardian?.relation === "MOTHER" ? "Anne" : guardian?.relation === "FATHER" ? "Baba" : "Diğer";
@@ -20,7 +20,7 @@ export default async function ProfilePage() {
           </div>
           <div>
             <h2 className="text-lg font-black">{profile.agentName}</h2>
-            <p className="text-sm muted">Sınıf arkadaşın · {profile.level}</p>
+            <p className="text-sm muted">Sınıf arkadaşın · {profile.level?.name || "Seviye seçilmedi"}</p>
           </div>
         </div>
       </section>
@@ -36,7 +36,7 @@ export default async function ProfilePage() {
         </div>
         <div className="flex items-center justify-between p-4">
           <span className="text-sm muted">Sınıf</span>
-          <span className="font-bold">{profile.level}</span>
+          <span className="font-bold">{profile.level?.name || "Seçilmedi"}</span>
         </div>
       </section>
 
