@@ -43,6 +43,12 @@ enum ReportCreatorType {
   ADMIN
 }
 
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 enum QuestionType {
   MULTIPLE_CHOICE
   TRUE_FALSE
@@ -241,6 +247,7 @@ model User {
   role              UserRole  @default(STUDENT)
   isActive          Boolean   @default(true)
   teacherApprovedAt DateTime?
+  lastLoginAt       DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -336,12 +343,12 @@ model StudentSubject {
 }
 
 model Subject {
-  id          String  @id @default(cuid())
+  id          String        @id @default(cuid())
   level       String
   slug        String
   name        String
   description String?
-  isActive    Boolean @default(true)
+  status      ContentStatus @default(DRAFT)
 
   units              Unit[]
   studentProfiles    StudentSubject[]
@@ -350,14 +357,15 @@ model Subject {
   teacherSubjects    TeacherSubject[]
 
   @@unique([level, slug])
-  @@index([level, isActive])
+  @@index([level, status])
 }
 
 model Unit {
-  id        String @id @default(cuid())
+  id        String        @id @default(cuid())
   subjectId String
   title     String
   order     Int
+  status    ContentStatus @default(DRAFT)
 
   subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   topics  Topic[]
@@ -367,10 +375,16 @@ model Unit {
 }
 
 model Topic {
-  id     String @id @default(cuid())
+  id     String        @id @default(cuid())
   unitId String
   title  String
   order  Int
+  status ContentStatus @default(DRAFT)
+
+  examQuestionCount      Int   @default(10)
+  examDurationMinutes    Int   @default(20)
+  retentionInterval      Int   @default(3)
+  difficultyDistribution Json?
 
   unit               Unit                @relation(fields: [unitId], references: [id], onDelete: Cascade)
   outcomes           Outcome[]
@@ -385,10 +399,11 @@ model Topic {
 }
 
 model Outcome {
-  id          String @id @default(cuid())
+  id          String        @id @default(cuid())
   topicId     String
-  code        String @unique
-  description String @db.Text
+  code        String        @unique
+  description String        @db.Text
+  status      ContentStatus @default(DRAFT)
 
   topic              Topic               @relation(fields: [topicId], references: [id], onDelete: Cascade)
   questions          Question[]

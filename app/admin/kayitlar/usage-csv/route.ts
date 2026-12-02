@@ -1,0 +1,21 @@
+import { auth } from "@/auth";
+import { prisma } from "@/lib/db";
+
+function csvCell(value: unknown) {
+  return `"${String(value ?? "").replaceAll('"', '""')}"`;
+}
+
+export async function GET() {
+  const session = await auth();
+  if (session?.user?.role !== "ADMIN") return new Response("Yetkisiz", { status: 403 });
+  const rows = await prisma.usageLog.findMany({ orderBy: { createdAt: "desc" }, take: 5000, include: { profile: { include: { user: { select: { email: true } } } } } });
+  const lines = [
+    ["createdAt", "email", "kind", "model", "promptTokens", "completionTokens", "cost"].map(csvCell).join(","),
+    ...rows.map((row) => [
+      row.createdAt.toISOString(), row.profile.user.email, row.kind, row.model, row.promptTokens, row.completionTokens, row.cost,
+    ].map(csvCell).join(",")),
+  ];
+  return new Response("\uFEFF" + lines.join("\n"), {
+    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=usage.csv" },
+  });
+}

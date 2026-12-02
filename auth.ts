@@ -26,6 +26,11 @@ const providers: NextAuthConfig["providers"] = [
       const valid = await compare(parsed.data.password, user.passwordHash);
       if (!valid) return null;
 
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      });
+
       return {
         id: user.id,
         name: user.name,
@@ -52,6 +57,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/giris" },
   trustHost: true,
   secret: process.env.AUTH_SECRET,
+  events: {
+    async signIn({ user }) {
+      if (user.id) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { lastLoginAt: new Date() },
+        }).catch(() => undefined);
+      }
+    },
+  },
   callbacks: {
     async jwt({ token, user }) {
       if (user) {

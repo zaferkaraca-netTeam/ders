@@ -1,0 +1,193 @@
+import Link from "next/link";
+import type { ContentStatus } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import {
+  createOutcome, createSubject, createTopic, createUnit,
+  deleteOutcome, deleteSubject, deleteTopic, deleteUnit,
+  updateOutcome, updateSubject, updateTopic, updateUnit,
+} from "./actions";
+
+const STATUS_LABEL: Record<ContentStatus, string> = {
+  DRAFT: "Taslak",
+  PUBLISHED: "Yayında",
+  ARCHIVED: "Arşiv",
+};
+
+function StatusSelect({ value = "DRAFT" }: { value?: ContentStatus }) {
+  return (
+    <select name="status" defaultValue={value} className="input !w-28 !p-2 text-xs">
+      {Object.entries(STATUS_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select>
+  );
+}
+
+export default async function AdminCurriculumPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mesaj?: string; hata?: string }>;
+}) {
+  const { mesaj, hata } = await searchParams;
+  const subjects = await prisma.subject.findMany({
+    orderBy: [{ level: "asc" }, { name: "asc" }],
+    include: {
+      units: {
+        orderBy: { order: "asc" },
+        include: {
+          topics: {
+            orderBy: { order: "asc" },
+            include: { outcomes: { orderBy: { code: "asc" } } },
+          },
+        },
+      },
+    },
+  });
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black">Müfredat</h1>
+          <p className="mt-1 text-sm muted">Seviye → Ders → Ünite → Konu → Kazanım. Öğrenci yalnızca yayında içeriği görür.</p>
+        </div>
+        <Link className="btn btn-ghost" href="/admin/mufredat/ice-aktar">JSON / CSV içe aktar</Link>
+      </div>
+
+      {mesaj ? <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{mesaj}</p> : null}
+      {hata ? <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{hata}</p> : null}
+
+      <section className="card p-5">
+        <h2 className="font-black">Yeni ders ekle</h2>
+        <form action={createSubject} className="mt-3 grid gap-2 md:grid-cols-6">
+          <input name="level" className="input" placeholder="Seviye (5. sınıf, LGS...)" required />
+          <input name="name" className="input" placeholder="Ders adı" required />
+          <input name="slug" className="input" placeholder="slug (opsiyonel)" />
+          <input name="description" className="input" placeholder="Açıklama (opsiyonel)" />
+          <StatusSelect />
+          <button className="btn" type="submit">Ekle</button>
+        </form>
+      </section>
+
+      {subjects.map((subject) => (
+        <details key={subject.id} open className="card p-5">
+          <summary className="cursor-pointer">
+            <span className="text-lg font-black">{subject.name}</span>
+            <span className="ml-2 text-sm muted">{subject.level} · {STATUS_LABEL[subject.status]} · {subject.units.length} ünite</span>
+          </summary>
+
+          <div className="mt-4 space-y-3">
+            <div className="flex flex-wrap items-end gap-2 rounded-xl bg-slate-50 p-3">
+              <form action={updateSubject} className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="id" value={subject.id} />
+                <input name="level" defaultValue={subject.level} className="input !w-36 !p-2 text-sm" />
+                <input name="name" defaultValue={subject.name} className="input !w-40 !p-2 text-sm" />
+                <input name="description" defaultValue={subject.description || ""} className="input !w-56 !p-2 text-sm" placeholder="Açıklama" />
+                <StatusSelect value={subject.status} />
+                <button className="btn !px-3 !py-2 text-xs" type="submit">Güncelle</button>
+              </form>
+              <form action={deleteSubject}>
+                <input type="hidden" name="id" value={subject.id} />
+                <button className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50" type="submit">Dersi sil</button>
+              </form>
+            </div>
+
+            {subject.units.map((unit) => (
+              <details key={unit.id} className="rounded-xl border border-[var(--line)] p-3">
+                <summary className="cursor-pointer font-bold">
+                  Ünite {unit.order}: {unit.title} <span className="ml-1 text-xs font-normal muted">{STATUS_LABEL[unit.status]}</span>
+                </summary>
+
+                <div className="mt-3 space-y-3">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <form action={updateUnit} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={unit.id} />
+                      <input name="title" defaultValue={unit.title} className="input !w-52 !p-2 text-sm" />
+                      <input name="order" type="number" defaultValue={unit.order} className="input !w-20 !p-2 text-sm" />
+                      <StatusSelect value={unit.status} />
+                      <button className="btn btn-ghost !px-3 !py-2 text-xs" type="submit">Güncelle</button>
+                    </form>
+                    <form action={deleteUnit}>
+                      <input type="hidden" name="id" value={unit.id} />
+                      <button className="text-xs font-bold text-red-700" type="submit">Sil</button>
+                    </form>
+                  </div>
+
+                  <form action={createUnit} className="flex flex-wrap gap-2 rounded-lg bg-slate-50 p-2">
+                    <input type="hidden" name="subjectId" value={subject.id} />
+                    <input name="title" className="input !w-52 !p-2 text-sm" placeholder="Yeni ünite" required />
+                    <input name="order" type="number" className="input !w-20 !p-2 text-sm" placeholder="Sıra" required />
+                    <StatusSelect />
+                    <button className="btn !px-3 !py-2 text-xs" type="submit">Ünite ekle</button>
+                  </form>
+
+                  {unit.topics.map((topic) => (
+                    <details key={topic.id} className="rounded-lg bg-white p-3 ring-1 ring-[var(--line)]">
+                      <summary className="cursor-pointer text-sm font-bold">
+                        Konu {topic.order}: {topic.title} <span className="ml-1 text-xs font-normal muted">{STATUS_LABEL[topic.status]} · {topic.outcomes.length} kazanım</span>
+                      </summary>
+
+                      <div className="mt-3 space-y-3">
+                        <div className="flex flex-wrap items-end gap-2">
+                          <form action={updateTopic} className="flex flex-wrap items-end gap-2">
+                            <input type="hidden" name="id" value={topic.id} />
+                            <input name="title" defaultValue={topic.title} className="input !w-48 !p-2 text-sm" />
+                            <input name="order" type="number" defaultValue={topic.order} className="input !w-16 !p-2 text-sm" />
+                            <input name="examQuestionCount" type="number" defaultValue={topic.examQuestionCount} className="input !w-20 !p-2 text-sm" title="Sınav soru sayısı" />
+                            <input name="examDurationMinutes" type="number" defaultValue={topic.examDurationMinutes} className="input !w-20 !p-2 text-sm" title="Sınav süresi (dk)" />
+                            <input name="retentionInterval" type="number" defaultValue={topic.retentionInterval} className="input !w-20 !p-2 text-sm" title="Hatırlama aralığı" />
+                            <StatusSelect value={topic.status} />
+                            <button className="btn btn-ghost !px-3 !py-2 text-xs" type="submit">Güncelle</button>
+                          </form>
+                          <form action={deleteTopic}>
+                            <input type="hidden" name="id" value={topic.id} />
+                            <button className="text-xs font-bold text-red-700" type="submit">Sil</button>
+                          </form>
+                        </div>
+
+                        <form action={createTopic} className="flex flex-wrap gap-2 rounded-lg bg-slate-50 p-2">
+                          <input type="hidden" name="unitId" value={unit.id} />
+                          <input name="title" className="input !w-48 !p-2 text-sm" placeholder="Yeni konu" required />
+                          <input name="order" type="number" className="input !w-16 !p-2 text-sm" placeholder="Sıra" required />
+                          <input name="examQuestionCount" type="number" defaultValue={10} className="input !w-20 !p-2 text-sm" title="Soru sayısı" />
+                          <input name="examDurationMinutes" type="number" defaultValue={20} className="input !w-20 !p-2 text-sm" title="Süre" />
+                          <input name="retentionInterval" type="number" defaultValue={3} className="input !w-20 !p-2 text-sm" title="Hatırlama" />
+                          <StatusSelect />
+                          <button className="btn !px-3 !py-2 text-xs" type="submit">Konu ekle</button>
+                        </form>
+
+                        <div className="space-y-2">
+                          {topic.outcomes.map((outcome) => (
+                            <div key={outcome.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2 text-sm">
+                              <span className="font-mono text-xs font-bold text-[var(--brand)]">{outcome.code}</span>
+                              <form action={updateOutcome} className="flex flex-1 flex-wrap items-center gap-2">
+                                <input type="hidden" name="id" value={outcome.id} />
+                                <input name="description" defaultValue={outcome.description} className="input min-w-64 flex-1 !p-2 text-sm" />
+                                <StatusSelect value={outcome.status} />
+                                <button className="btn btn-ghost !px-2 !py-1 text-xs" type="submit">Kaydet</button>
+                              </form>
+                              <form action={deleteOutcome}>
+                                <input type="hidden" name="id" value={outcome.id} />
+                                <button className="text-xs font-bold text-red-700" type="submit">Sil</button>
+                              </form>
+                            </div>
+                          ))}
+                          <form action={createOutcome} className="flex flex-wrap gap-2">
+                            <input type="hidden" name="topicId" value={topic.id} />
+                            <input name="code" className="input !w-36 !p-2 text-sm" placeholder="Kazanım kodu" required />
+                            <input name="description" className="input min-w-64 flex-1 !p-2 text-sm" placeholder="Kazanım açıklaması" required />
+                            <StatusSelect />
+                            <button className="btn !px-3 !py-2 text-xs" type="submit">Kazanım ekle</button>
+                          </form>
+                        </div>
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </details>
+            ))}
+          </div>
+        </details>
+      ))}
+      {subjects.length === 0 ? <p className="card p-5 text-sm muted">Henüz ders yok. Yukarıdan ilk dersi ekle.</p> : null}
+    </div>
+  );
+}

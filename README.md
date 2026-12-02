@@ -18,10 +18,12 @@ Tamamlananlar:
 - `Guardian`, `GuardianReport`, `ReportLink` şema temeli; rapor üretimi Faz 7'de
 - Karşılama akışı: seviye, ders, ajan adı/avatar
 - Korumalı öğrenci ana sayfası, ders ağacı, profil ve notlar ekranları
-- Admin ve öğretmen için güvenli rol landing sayfaları
+- Admin paneli: durum, kullanıcı/rol yönetimi, öğretmen onayı, sınıf listesi
+- Müfredat ağaç düzenleyici, yayın durumu (Taslak/Yayında/Arşiv), JSON/CSV içe aktarma önizlemesi
+- Denetim/kullanım kayıtları ve CSV dışa aktarma
 - Docker Compose (app + PostgreSQL + Caddy), Dockerfile, Caddyfile
 
-Henüz yok: admin paneli, müfredat düzenleyici, LLM/skills, öğretmen paneli, soru motoru, sınavlar, PDF/OCR. Bunlar sıradaki fazlarda.
+Henüz yok: LLM/skills, içerik onay ekranı, öğretmen paneli, soru motoru, sınavlar, PDF/OCR, veli raporları. Bunlar sıradaki fazlarda.
 
 ## Gereksinimler
 

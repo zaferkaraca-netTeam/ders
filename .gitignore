@@ -13,3 +13,7 @@ prisma/dev.db
 *.tsbuildinfo
 .DS_Store
 .turbo/
+
+.repowise/
+.claude/
+.vscode/

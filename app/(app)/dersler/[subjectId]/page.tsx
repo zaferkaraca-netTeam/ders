@@ -20,12 +20,14 @@ export default async function SubjectPage({
     where: { id: subjectId },
     include: {
       units: {
+        where: { status: "PUBLISHED" },
         orderBy: { order: "asc" },
         include: {
           topics: {
+            where: { status: "PUBLISHED" },
             orderBy: { order: "asc" },
             include: {
-              outcomes: { orderBy: { code: "asc" } },
+              outcomes: { where: { status: "PUBLISHED" }, orderBy: { code: "asc" } },
             },
           },
         },

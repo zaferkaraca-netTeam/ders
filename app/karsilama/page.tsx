@@ -18,7 +18,7 @@ export default async function OnboardingPage() {
   if (profile?.onboardingCompleted) redirect("/ana-sayfa");
 
   const subjects = await prisma.subject.findMany({
-    where: { isActive: true },
+    where: { status: "PUBLISHED" },
     orderBy: [{ level: "asc" }, { name: "asc" }],
     select: { id: true, name: true, description: true, level: true },
   });

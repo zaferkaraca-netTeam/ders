@@ -34,7 +34,7 @@ export async function completeOnboarding(
     where: {
       id: { in: parsed.data.subjectIds },
       level: parsed.data.level,
-      isActive: true,
+      status: "PUBLISHED",
     },
     select: { id: true },
   });
