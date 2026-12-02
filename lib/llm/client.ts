@@ -105,7 +105,6 @@ export async function generateJson<T>(
   const started = Date.now();
   let promptTokens = 0;
   let outputTokens = 0;
-  let success = false;
   try {
     let lastError: unknown = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -115,7 +114,6 @@ export async function generateJson<T>(
       try {
         const parsed = JSON.parse(response.content) as unknown;
         const data = schema.parse(parsed);
-        success = true;
         return { data, model, skill, skillVersion: prompt.version, inputTokens: promptTokens, outputTokens, cost: await logUsage({ userId: options.userId, profileId: options.profileId, skill, version: prompt.version, model, promptTokens, outputTokens, durationMs: Date.now() - started, success: true }) };
       } catch (error) {
         lastError = error;

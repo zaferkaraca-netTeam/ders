@@ -176,7 +176,7 @@ export async function assignGuardian(formData: FormData) {
   const phone = String(formData.get("guardianPhone") || "").trim() || null;
   if (!userId || !fullName || !email.includes("@")) back("Veli adı ve geçerli e-posta zorunlu.");
   if (!["MOTHER", "FATHER", "OTHER"].includes(relation)) back("Veli yakınlığı geçersiz.");
-  const profile = await prisma.studentProfile.findUnique({ where: { userId }, include: { guardians: { take: 1 } } });
+  const profile = await prisma.studentProfile.findUnique({ where: { userId }, include: { guardians: { take: 1 }, user: { select: { name: true } } } });
   if (!profile) back("Öğrenci profili bulunamadı.");
   const existing = profile.guardians[0];
   let guardianId: string;
@@ -211,7 +211,7 @@ export async function assignGuardian(formData: FormData) {
     });
     guardianId = created.id;
   }
-  await sendGuardianConsentEmailForGuardian(guardianId, fullName).catch((error) => console.error("guardian_assign_mail_failed", error));
+  await sendGuardianConsentEmailForGuardian(guardianId, profile.user.name || "Öğrenci").catch((error) => console.error("guardian_assign_mail_failed", error));
   await writeAudit({ actorId: actor.id, action: "admin.student.guardian_assign", entityType: "Guardian", entityId: guardianId, before: existing ? { email: existing.email } : undefined, after: { email, normalizedEmail } });
   revalidatePath("/admin/kullanicilar");
   back("Veli e-postası atandı; onay bağlantısı gönderildi.");
