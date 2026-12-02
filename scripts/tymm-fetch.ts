@@ -198,18 +198,25 @@ function parseComponent(value: string, previous?: ProcessComponent): ProcessComp
 }
 
 function parseInlineComponents(value: string): { head: string; components: ProcessComponent[] } {
-  const marker = /(?:^|\s)(?:\(([a-zçğıöşü])\)|([a-zçğıöşü])[\).\-])\s+/gi;
+  const marker = /(?:^|\s)(?:\(([a-zçğıöşü])\)|([a-zçğıöşü])[\)\.\-])\s+/gi;
   const matches = [...value.matchAll(marker)];
-  if (matches.length === 0) return { head: value.trim(), components: [] };
-  const head = value.slice(0, matches[0].index).trim();
+  const first = matches.findIndex((match) => (match[1] || match[2] || "").toLocaleLowerCase("tr-TR") === "a");
+  if (first < 0) return { head: value.trim(), components: [] };
+  const usable = matches.slice(first);
+  const head = value.slice(0, usable[0].index).trim();
   const components: ProcessComponent[] = [];
-  for (let i = 0; i < matches.length; i += 1) {
-    const match = matches[i];
+  let expectedIndex = 0;
+  for (let i = 0; i < usable.length; i += 1) {
+    const match = usable[i];
     const letter = (match[1] || match[2] || "").toLocaleLowerCase("tr-TR");
+    if (letter !== TURKISH_LETTERS[expectedIndex]) continue;
     const start = (match.index ?? 0) + match[0].length;
-    const end = i + 1 < matches.length ? matches[i + 1].index : value.length;
+    const end = i + 1 < usable.length ? usable[i + 1].index : value.length;
     const description = value.slice(start, end).trim();
-    if (letter && description) components.push({ letter, description, syntax: "delimited" });
+    if (description) {
+      components.push({ letter, description, syntax: "delimited" });
+      expectedIndex += 1;
+    }
   }
   return { head, components };
 }
