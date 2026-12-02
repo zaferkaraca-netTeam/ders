@@ -8,6 +8,8 @@ import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { sendSetPasswordEmail } from "@/lib/auth-tokens";
 import { canonicalEmail, normalizeEmail } from "@/lib/email-utils";
+import { createToken, hashToken } from "@/lib/tokens";
+import { sendGuardianConsentEmailForGuardian } from "@/lib/guardian";
 
 function back(message: string): never {
   redirect(`/admin/kullanicilar?mesaj=${encodeURIComponent(message)}`);
@@ -134,6 +136,85 @@ export async function updateUserEmail(formData: FormData) {
   await writeAudit({ actorId: actor.id, action: "admin.user.email_change", entityType: "User", entityId: userId, before, after: { email, normalizedEmail } });
   revalidatePath("/admin/kullanicilar");
   back("E-posta güncellendi.");
+}
+
+export async function updateStudentPlacement(formData: FormData) {
+  const actor = await adminActor();
+  const userId = String(formData.get("userId") || "");
+  const levelId = String(formData.get("levelId") || "");
+  const classroomId = String(formData.get("classroomId") || "");
+  const profile = await prisma.studentProfile.findUnique({ where: { userId }, select: { id: true, levelId: true } });
+  if (!profile) back("Öğrenci profili bulunamadı.");
+  const level = levelId ? await prisma.level.findUnique({ where: { id: levelId }, select: { id: true, educationSystemId: true } }) : null;
+  if (levelId && !level) back("Seçilen seviye bulunamadı.");
+  if (classroomId) {
+    const classroom = await prisma.classroom.findUnique({ where: { id: classroomId }, select: { id: true, levelId: true } });
+    if (!classroom) back("Seçilen sınıf bulunamadı.");
+    if (levelId && classroom.levelId !== levelId) back("Sınıf ile seviye uyuşmuyor.");
+  }
+  await prisma.$transaction(async (tx) => {
+    await tx.studentProfile.update({
+      where: { id: profile.id },
+      data: { levelId: level?.id || null, educationSystemId: level?.educationSystemId || null },
+    });
+    await tx.enrollment.deleteMany({ where: { studentProfileId: profile.id } });
+    if (classroomId) await tx.enrollment.create({ data: { studentProfileId: profile.id, classroomId } });
+  });
+  await writeAudit({ actorId: actor.id, action: "admin.student.placement", entityType: "StudentProfile", entityId: profile.id, before: { levelId: profile.levelId }, after: { levelId, classroomId: classroomId || null } });
+  revalidatePath("/admin/kullanicilar");
+  revalidatePath("/admin/siniflar");
+  back("Öğrencinin seviye/sınıf bilgisi güncellendi.");
+}
+
+export async function assignGuardian(formData: FormData) {
+  const actor = await adminActor();
+  const userId = String(formData.get("userId") || "");
+  const fullName = String(formData.get("guardianName") || "").trim();
+  const email = canonicalEmail(String(formData.get("guardianEmail") || ""));
+  const normalizedEmail = normalizeEmail(email);
+  const relation = String(formData.get("guardianRelation") || "OTHER");
+  const phone = String(formData.get("guardianPhone") || "").trim() || null;
+  if (!userId || !fullName || !email.includes("@")) back("Veli adı ve geçerli e-posta zorunlu.");
+  if (!["MOTHER", "FATHER", "OTHER"].includes(relation)) back("Veli yakınlığı geçersiz.");
+  const profile = await prisma.studentProfile.findUnique({ where: { userId }, include: { guardians: { take: 1 } } });
+  if (!profile) back("Öğrenci profili bulunamadı.");
+  const existing = profile.guardians[0];
+  let guardianId: string;
+  if (existing) {
+    const updated = await prisma.guardian.update({
+      where: { id: existing.id },
+      data: {
+        fullName,
+        email,
+        normalizedEmail,
+        relation: relation as "MOTHER" | "FATHER" | "OTHER",
+        phone,
+        consentStatus: "PENDING",
+        consentedAt: null,
+        consentTokenHash: null,
+        consentTokenExpiresAt: null,
+      },
+    });
+    guardianId = updated.id;
+  } else {
+    const created = await prisma.guardian.create({
+      data: {
+        studentId: profile.id,
+        fullName,
+        email,
+        normalizedEmail,
+        relation: relation as "MOTHER" | "FATHER" | "OTHER",
+        phone,
+        consentStatus: "PENDING",
+        subscriptionTokenHash: hashToken(createToken()),
+      },
+    });
+    guardianId = created.id;
+  }
+  await sendGuardianConsentEmailForGuardian(guardianId, fullName).catch((error) => console.error("guardian_assign_mail_failed", error));
+  await writeAudit({ actorId: actor.id, action: "admin.student.guardian_assign", entityType: "Guardian", entityId: guardianId, before: existing ? { email: existing.email } : undefined, after: { email, normalizedEmail } });
+  revalidatePath("/admin/kullanicilar");
+  back("Veli e-postası atandı; onay bağlantısı gönderildi.");
 }
 
 export async function approveStudentRegistration(formData: FormData) {

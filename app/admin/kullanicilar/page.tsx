@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { approveStudentRegistration, approveTeacher, createInternalUser, deleteUser, toggleUserActive, updateUserEmail, updateUserRole } from "./actions";
+import { approveStudentRegistration, approveTeacher, assignGuardian, createInternalUser, deleteUser, toggleUserActive, updateStudentPlacement, updateUserEmail, updateUserRole } from "./actions";
 
 const ROLE_LABEL: Record<string, string> = { ADMIN: "Yönetici", TEACHER: "Öğretmen", STUDENT: "Öğrenci" };
 const CONSENT_LABEL: Record<string, string> = { PENDING: "Bekliyor", APPROVED: "Onaylı", REJECTED: "Reddedildi" };
@@ -10,6 +10,8 @@ export default async function AdminUsersPage({
   searchParams: Promise<{ q?: string; mesaj?: string }>;
 }) {
   const { q = "", mesaj } = await searchParams;
+  const levels = await prisma.level.findMany({ orderBy: [{ educationSystem: { order: "asc" } }, { order: "asc" }, { name: "asc" }], include: { educationSystem: true } });
+  const classrooms = await prisma.classroom.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, include: { level: true } });
   const users = await prisma.user.findMany({
     where: q
       ? {
@@ -21,7 +23,7 @@ export default async function AdminUsersPage({
       : undefined,
     orderBy: { createdAt: "desc" },
     take: 100,
-    include: { profile: { include: { guardians: true } } },
+    include: { profile: { include: { guardians: true, level: true, enrollments: { include: { classroom: true }, take: 1 } } } },
   });
 
   return (
@@ -54,7 +56,7 @@ export default async function AdminUsersPage({
       </section>
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[900px] text-left text-sm">
+        <table className="w-full min-w-[1300px] text-left text-sm">
           <thead className="border-b border-[var(--line)] bg-slate-50 text-xs uppercase muted">
             <tr>
               <th className="p-3">Kullanıcı</th>
@@ -77,6 +79,20 @@ export default async function AdminUsersPage({
                       <input name="email" type="email" defaultValue={user.email || ""} className="input !w-56 !p-1 text-xs" required />
                       <button className="btn btn-ghost !px-2 !py-1 text-xs" type="submit">E-postayı düzelt</button>
                     </form>
+                    {user.profile ? (
+                      <form action={updateStudentPlacement} className="mt-2 flex flex-wrap items-end gap-1">
+                        <input type="hidden" name="userId" value={user.id} />
+                        <select name="levelId" defaultValue={user.profile.levelId || ""} className="input !w-52 !p-1 text-xs">
+                          <option value="">Seviye seç</option>
+                          {levels.map((level) => <option key={level.id} value={level.id}>{level.educationSystem.name} — {level.name}</option>)}
+                        </select>
+                        <select name="classroomId" defaultValue={user.profile.enrollments[0]?.classroomId || ""} className="input !w-44 !p-1 text-xs">
+                          <option value="">Sınıf yok</option>
+                          {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name} ({classroom.level.name})</option>)}
+                        </select>
+                        <button className="btn btn-ghost !px-2 !py-1 text-xs" type="submit">Sınıfı kaydet</button>
+                      </form>
+                    ) : null}
                   </td>
                   <td className="p-3">
                     <form action={updateUserRole} className="flex items-center gap-2">
@@ -95,6 +111,18 @@ export default async function AdminUsersPage({
                         {CONSENT_LABEL[guardian.consentStatus]}
                       </span>
                     ) : <span className="muted">—</span>}
+                    {user.profile ? (
+                      <form action={assignGuardian} className="mt-2 flex max-w-md flex-wrap items-end gap-1">
+                        <input type="hidden" name="userId" value={user.id} />
+                        <input name="guardianName" defaultValue={guardian?.fullName || user.name || ""} className="input !w-36 !p-1 text-xs" placeholder="Veli adı" required />
+                        <input name="guardianEmail" type="email" defaultValue={guardian?.email || ""} className="input !w-52 !p-1 text-xs" placeholder="Veli e-posta" required />
+                        <select name="guardianRelation" defaultValue={guardian?.relation || "OTHER"} className="input !w-28 !p-1 text-xs">
+                          <option value="MOTHER">Anne</option><option value="FATHER">Baba</option><option value="OTHER">Diğer</option>
+                        </select>
+                        <input name="guardianPhone" defaultValue={guardian?.phone || ""} className="input !w-32 !p-1 text-xs" placeholder="Telefon" />
+                        <button className="btn !px-2 !py-1 text-xs" type="submit">Veli ata</button>
+                      </form>
+                    ) : null}
                   </td>
                   <td className="p-3">
                     <span className={user.isActive ? "font-bold text-emerald-700" : "font-bold text-red-700"}>
