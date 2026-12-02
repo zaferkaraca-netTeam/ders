@@ -28,5 +28,10 @@ export async function sendSetPasswordEmail(input: {
     to: input.email,
     subject: input.type === "SET_PASSWORD" ? "Sınıf Arkadaşım — şifreni belirle" : "Sınıf Arkadaşım — şifre sıfırlama",
     text: `Merhaba ${input.name || ""},\n\nHesabın için şifre belirlemek üzere bu bağlantıyı kullan: ${url}\n\nBağlantı ${input.hours} saat geçerlidir ve tek kullanımlıktır.`,
+    name: input.name || "",
+    actionUrl: url,
+    actionLabel: input.type === "SET_PASSWORD" ? "Şifremi belirle" : "Şifremi sıfırla",
+    message: input.type === "SET_PASSWORD" ? "Hesabın için güvenli bir şifre belirle." : "Hesabın için yeni bir şifre belirle.",
+    expiry: `Bağlantı ${input.hours} saat`,
   });
 }

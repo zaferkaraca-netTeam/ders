@@ -41,6 +41,9 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_SECURE: ${SMTP_SECURE:-false}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_TEMPLATE_GUARDIAN_ID: ${BREVO_TEMPLATE_GUARDIAN_ID:-}
+      BREVO_TEMPLATE_ACTION_ID: ${BREVO_TEMPLATE_ACTION_ID:-}
       UPLOAD_DIR: /data/uploads
       MAX_UPLOAD_MB: "20"
     volumes:
