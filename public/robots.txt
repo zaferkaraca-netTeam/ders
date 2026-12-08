@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api
+Disallow: /onay-bekleniyor
+Disallow: /veli-onayi-bekleniyor
+Disallow: /kapali
+Sitemap: https://ders.zk.net.tr/sitemap.xml
